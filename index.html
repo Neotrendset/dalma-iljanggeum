@@ -25,13 +25,13 @@
         </div>
         <div class="mode-switch" role="group" aria-label="포국 계산 방식">
           <button type="button" class="mode-btn" data-mode="manseryeok" aria-pressed="true">
-            만세력 명식
+            만세력<span class="mode-sub"> 명식</span>
           </button>
           <button type="button" class="mode-btn" data-mode="iljanggeum" aria-pressed="false">
-            일장금 (남순여역)
+            일장금<span class="mode-sub"> (남순여역)</span>
           </button>
           <button type="button" class="mode-btn" data-mode="dangsaju" aria-pressed="false">
-            당사주 (순행)
+            당사주<span class="mode-sub"> (순행)</span>
           </button>
         </div>
       </header>
@@ -57,7 +57,12 @@
           </div>
           <div class="field">
             <label for="monthSelect">생월 (음력)</label>
-            <select id="monthSelect"></select>
+            <div class="month-row">
+              <select id="monthSelect"></select>
+              <label class="leap-label" for="leapMonthCheck">
+                <input type="checkbox" id="leapMonthCheck" /> 윤달
+              </label>
+            </div>
           </div>
           <div class="field">
             <label for="daySelect">생일 (음력)</label>
@@ -66,6 +71,13 @@
           <div class="field">
             <label for="hourSelect">출생시 (12시진)</label>
             <select id="hourSelect"></select>
+          </div>
+          <div class="field" id="jasiField" hidden>
+            <label for="jasiModeSelect">자시 일주 기준</label>
+            <select id="jasiModeSelect">
+              <option value="yajasi">야자시 (당일 일주)</option>
+              <option value="jojasi">조자시 (익일 일주)</option>
+            </select>
           </div>
           <div class="field">
             <label for="genderSelect">성별</label>
@@ -119,6 +131,13 @@
             <div id="pillarsGrid" class="pillars-grid"></div>
             <div id="summaryStrip" class="summary-strip"></div>
             <div id="relationsList" class="relations-list"></div>
+            <div class="chart-actions">
+              <button type="button" id="saveChartBtn" class="btn-secondary">명식 저장</button>
+              <button type="button" id="copySummaryBtn" class="btn-secondary">요약 복사</button>
+              <button type="button" id="copyShareBtn" class="btn-secondary">공유 링크 복사</button>
+              <span id="actionFeedback" class="solar-feedback" aria-live="polite"></span>
+            </div>
+            <div id="savedChartsRow" class="saved-charts-row" hidden></div>
           </div>
         </section>
 

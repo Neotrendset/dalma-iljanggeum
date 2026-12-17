@@ -40,6 +40,7 @@ const state = {
   gender: 'male',
   mode: 'manseryeok', // 'manseryeok' | 'iljanggeum' | 'dangsaju'
   isLeapMonth: false,
+  jasiMode: 'yajasi',
   targetYear: 2026,
   activeTab: 'stars',
   inspectedJijiIdx: 0,
@@ -50,8 +51,11 @@ const state = {
 const els = {
   yearSelect: document.getElementById('yearSelect'),
   monthSelect: document.getElementById('monthSelect'),
+  leapMonthCheck: document.getElementById('leapMonthCheck'),
   daySelect: document.getElementById('daySelect'),
   hourSelect: document.getElementById('hourSelect'),
+  jasiField: document.getElementById('jasiField'),
+  jasiModeSelect: document.getElementById('jasiModeSelect'),
   genderSelect: document.getElementById('genderSelect'),
   monthModeSelect: document.getElementById('monthModeSelect'),
   targetYearInput: document.getElementById('targetYearInput'),
@@ -84,7 +88,103 @@ const els = {
   glossaryModalDetail: document.getElementById('glossaryModalDetail'),
   glossaryModalClose: document.getElementById('glossaryModalClose'),
   glossaryModalGoTab: document.getElementById('glossaryModalGoTab'),
+  saveChartBtn: document.getElementById('saveChartBtn'),
+  copySummaryBtn: document.getElementById('copySummaryBtn'),
+  copyShareBtn: document.getElementById('copyShareBtn'),
+  actionFeedback: document.getElementById('actionFeedback'),
+  savedChartsRow: document.getElementById('savedChartsRow'),
 };
+
+const STORAGE_KEY = 'dalma_saved_charts_v1';
+
+function loadStateFromURL() {
+  const params = new URLSearchParams(window.location.search);
+  const y = parseInt(params.get('y'), 10);
+  const m = parseInt(params.get('m'), 10);
+  const d = parseInt(params.get('d'), 10);
+  const h = parseInt(params.get('h'), 10);
+  const ty = parseInt(params.get('ty'), 10);
+  const g = params.get('g');
+  const mode = params.get('mode');
+  const leap = params.get('leap');
+  const jasi = params.get('jasi');
+
+  if (y >= 1930 && y <= 2030) {
+    state.birthYear = y;
+    state.yearIdx = getYearJijiIdx(y);
+    state.inspectedJijiIdx = state.yearIdx;
+  }
+  if (m >= 1 && m <= 12) state.month = m;
+  if (d >= 1 && d <= 30) state.day = d;
+  if (h >= 0 && h <= 11) state.hourIdx = h;
+  if (ty >= 1900 && ty <= 2100) state.targetYear = ty;
+  if (g === 'male' || g === 'female') state.gender = g;
+  if (mode === 'manseryeok' || mode === 'iljanggeum' || mode === 'dangsaju') state.mode = mode;
+  if (leap === '1') state.isLeapMonth = true;
+  if (jasi === 'yajasi' || jasi === 'jojasi') state.jasiMode = jasi;
+}
+
+function syncURLFromState() {
+  const params = new URLSearchParams({
+    y: String(state.birthYear),
+    m: String(state.month),
+    d: String(state.day),
+    h: String(state.hourIdx),
+    g: state.gender,
+    mode: state.mode,
+    leap: state.isLeapMonth ? '1' : '0',
+    jasi: state.jasiMode,
+    ty: String(state.targetYear),
+  });
+  const nextUrl = `${window.location.pathname}?${params.toString()}`;
+  window.history.replaceState(null, '', nextUrl);
+}
+
+function getSavedCharts() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function renderSavedCharts() {
+  if (!els.savedChartsRow) return;
+  const list = getSavedCharts();
+  if (list.length === 0) {
+    els.savedChartsRow.hidden = true;
+    els.savedChartsRow.innerHTML = '';
+    return;
+  }
+  els.savedChartsRow.hidden = false;
+  els.savedChartsRow.innerHTML = `<span class="panel-note">저장된 명식:</span>` + list
+    .map(
+      (item, idx) => `
+      <span class="saved-chip">
+        <button type="button" class="saved-chip-load" data-load-idx="${idx}">${item.label}</button>
+        <button type="button" class="saved-chip-del" data-del-idx="${idx}" aria-label="${item.label} 삭제">×</button>
+      </span>
+    `
+    )
+    .join('');
+
+  els.savedChartsRow.querySelectorAll('[data-load-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const item = getSavedCharts()[Number(btn.dataset.loadIdx)];
+      if (!item) return;
+      Object.assign(state, item.data);
+      state.inspectedJijiIdx = state.yearIdx;
+      renderAll();
+    });
+  });
+  els.savedChartsRow.querySelectorAll('[data-del-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = getSavedCharts().filter((_, i) => i !== Number(btn.dataset.delIdx));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      renderSavedCharts();
+    });
+  });
+}
 
 function termBtn(termId, label) {
   return `<button type="button" class="term-link" data-term="${termId}">${label}</button>`;
@@ -130,8 +230,11 @@ function populateSelects() {
 function syncControls() {
   els.yearSelect.value = String(state.birthYear);
   els.monthSelect.value = String(state.month);
+  if (els.leapMonthCheck) els.leapMonthCheck.checked = state.isLeapMonth;
   els.daySelect.value = String(state.day);
   els.hourSelect.value = String(state.hourIdx);
+  if (els.jasiModeSelect) els.jasiModeSelect.value = state.jasiMode;
+  if (els.jasiField) els.jasiField.hidden = !(state.hourIdx === 0 && state.mode === 'manseryeok');
   els.genderSelect.value = state.gender;
   els.targetYearInput.value = String(state.targetYear);
 
@@ -211,7 +314,7 @@ function renderPalmSVG(chart) {
 
   const directionLabel =
     state.mode === 'manseryeok'
-      ? '만세력 60갑자 명식 기준'
+      ? chart.manseryeokNote || '만세력 60갑자 명식 기준'
       : chart.reverse
         ? '여명 역행 (女逆 · 반시계 방향)'
         : state.mode === 'iljanggeum'
@@ -393,16 +496,16 @@ function renderTabContent(chart) {
               <article class="reading-card">
                 <div class="reading-head">
                   <div>
-                    <h3>${p.title} · ${p.cheonseong.name}성 (${p.cheonseong.hanja})</h3>
-                    <div class="panel-note">${p.period} · ${p.role} · ${p.yukdo.name}(${p.yukdo.gwanseum})</div>
+                    <h3>${p.title} · ${termBtn(p.cheonseong.name, `${p.cheonseong.name}성`)} (${p.cheonseong.hanja})</h3>
+                    <div class="panel-note">${p.period} · ${p.role} · ${termBtn('yukdo', p.yukdo.name)}(${termBtn('관음기도', p.yukdo.gwanseum)})</div>
                   </div>
-                  <span class="badge badge-neutral">${p.sinsal.name} · ${p.unseong.name}</span>
+                  <span class="badge badge-neutral">${termBtn(p.sinsal.name, p.sinsal.name)} · ${termBtn('12운성', p.unseong.name)}</span>
                 </div>
                 <div class="reading-body">
                   <img class="woodblock-thumb" src="${entry.img}" alt="${p.title} ${p.cheonseong.name} 목판 삽화" data-zoom="${entry.img}" data-caption="${p.title} · ${entry.title}" />
                   <div>
                     <p class="classical-prose">${entry.text}</p>
-                    <p class="panel-note" style="margin-top:0.55rem;"><strong>12신살(${p.sinsal.name}):</strong> ${p.sinsal.desc}<br><strong>12운성(${p.unseong.full}):</strong> ${p.unseong.desc}</p>
+                    <p class="panel-note" style="margin-top:0.55rem;"><strong>${termBtn(p.sinsal.name, `12신살(${p.sinsal.name})`)}:</strong> ${p.sinsal.desc}<br><strong>${termBtn('12운성', `12운성(${p.unseong.full})`)}:</strong> ${p.unseong.desc}</p>
                   </div>
                 </div>
               </article>
@@ -419,7 +522,7 @@ function renderTabContent(chart) {
         <article class="reading-card">
           <div class="reading-head">
             <div>
-              <h3>전생록(前生錄) · ${animal.name} (${animal.hanja})</h3>
+              <h3>${termBtn('전생록', '전생록(前生錄)')} · ${animal.name} (${animal.hanja})</h3>
               <div class="panel-note">띠(${JIJI[state.yearIdx].animal})와 생월(음력 ${state.month}월)로 본 십이금수 심성궁</div>
             </div>
           </div>
@@ -431,7 +534,7 @@ function renderTabContent(chart) {
         <article class="reading-card">
           <div class="reading-head">
             <div>
-              <h3>인명골격논(人命骨格論) · ${bone.name} (${bone.hanja})</h3>
+              <h3>${termBtn('인명골격논', '인명골격논(人命骨格論)')} · ${bone.name} (${bone.hanja})</h3>
               <div class="panel-note">띠(${JIJI[state.yearIdx].animal})와 생월(음력 ${state.month}월)로 본 타고난 골격과 기질</div>
             </div>
           </div>
@@ -449,20 +552,20 @@ function renderTabContent(chart) {
       <div class="panel">
         <div class="panel-head">
           <h2>${yf.year}년 (${yf.jiji.hanja} · ${yf.jiji.animal}의 해) 세운 및 12년 순환</h2>
-          <span class="panel-note">삼재띠: ${samjaeInfo}</span>
+          <span class="panel-note">${termBtn('삼재', '삼재띠')}: ${samjaeInfo}</span>
         </div>
         <div class="summary-strip" style="margin-top:0;margin-bottom:1rem;">
           <div class="summary-box">
             <div class="summary-box-label">세운 12천성</div>
-            <div class="summary-box-val">${yf.cheonseong.name}성 (${yf.cheonseong.keyword})</div>
+            <div class="summary-box-val">${termBtn(yf.cheonseong.name, `${yf.cheonseong.name}성`)} (${yf.cheonseong.keyword})</div>
           </div>
           <div class="summary-box">
             <div class="summary-box-label">세운 12신살</div>
-            <div class="summary-box-val">${yf.sinsal.name}</div>
+            <div class="summary-box-val">${termBtn(yf.sinsal.name, yf.sinsal.name)}</div>
             <div class="panel-note">${yf.sinsal.desc}</div>
           </div>
           <div class="summary-box">
-            <div class="summary-box-label">세운 12운성</div>
+            <div class="summary-box-label">세운 ${termBtn('12운성', '12운성')}</div>
             <div class="summary-box-val">${yf.unseong.full}</div>
             <div class="panel-note">${yf.unseong.desc}</div>
           </div>
@@ -539,19 +642,19 @@ function renderTabContent(chart) {
               ${orderedPillars
                 .map(
                   (p) =>
-                    `<li style="margin-bottom:0.4rem;"><strong>${p.title} ${p.sinsal.name}:</strong> ${p.sinsal.desc}</li>`
+                    `<li style="margin-bottom:0.4rem;"><strong>${p.title} ${termBtn(p.sinsal.name, p.sinsal.name)}:</strong> ${p.sinsal.desc}</li>`
                 )
                 .join('')}
             </ul>
           </div>
           <div class="practice-card">
-            <h3>2단계 · 기도 대상 (육도별 관음보살)</h3>
-            <p class="panel-note" style="margin-top:0;">명식의 12천성이 속한 육도(六道)에 따라 주관 관음보살과 삼학(계·정·혜)을 닦습니다.</p>
+            <h3>2단계 · 기도 대상 (${termBtn('관음기도', '육도별 관음보살')})</h3>
+            <p class="panel-note" style="margin-top:0;">명식의 12천성이 속한 ${termBtn('yukdo', '육도(六道)')}에 따라 주관 관음보살과 ${termBtn('samhak', '삼학(계·정·혜)')}을 닦습니다.</p>
             <ul style="padding-left:1.15rem;margin:0.5rem 0 0;font-size:0.9rem;">
               ${uniqueStars
                 .map(
                   (p) =>
-                    `<li style="margin-bottom:0.45rem;"><strong>${p.cheonseong.name}성 (${p.yukdo.name}):</strong> ${p.yukdo.gwanseum} · ${p.yukdo.samhak}<br><span class="panel-note">${p.yukdo.desc}</span></li>`
+                    `<li style="margin-bottom:0.45rem;"><strong>${termBtn(p.cheonseong.name, `${p.cheonseong.name}성`)} (${termBtn('yukdo', p.yukdo.name)}):</strong> ${termBtn('관음기도', p.yukdo.gwanseum)} · ${termBtn('samhak', p.yukdo.samhak)}<br><span class="panel-note">${p.yukdo.desc}</span></li>`
                 )
                 .join('')}
             </ul>
@@ -670,11 +773,13 @@ function renderTabContent(chart) {
 
 function renderAll() {
   syncControls();
+  syncURLFromState();
   const chart = calculateChart(state);
   renderPalmSVG(chart);
   renderJointInspector(chart);
   renderChartSummary(chart);
   renderTabContent(chart);
+  renderSavedCharts();
 }
 
 function attachEvents() {
@@ -690,6 +795,12 @@ function attachEvents() {
     state.isLeapMonth = false;
     renderAll();
   });
+  if (els.leapMonthCheck) {
+    els.leapMonthCheck.addEventListener('change', (e) => {
+      state.isLeapMonth = e.target.checked;
+      renderAll();
+    });
+  }
   els.daySelect.addEventListener('change', (e) => {
     state.day = Number(e.target.value);
     renderAll();
@@ -698,6 +809,12 @@ function attachEvents() {
     state.hourIdx = Number(e.target.value);
     renderAll();
   });
+  if (els.jasiModeSelect) {
+    els.jasiModeSelect.addEventListener('change', (e) => {
+      state.jasiMode = e.target.value;
+      renderAll();
+    });
+  }
   els.genderSelect.addEventListener('change', (e) => {
     state.gender = e.target.value;
     renderAll();
@@ -827,6 +944,62 @@ function attachEvents() {
     }
   });
 
+  if (els.saveChartBtn) {
+    els.saveChartBtn.addEventListener('click', () => {
+      const z = JIJI[state.yearIdx];
+      const h = JIJI[state.hourIdx];
+      const leapStr = state.isLeapMonth ? '윤' : '';
+      const label = `${state.birthYear}(${z.animal}) ${leapStr}${state.month}/${state.day} ${h.ko}시`;
+      const data = {
+        birthYear: state.birthYear,
+        yearIdx: state.yearIdx,
+        month: state.month,
+        day: state.day,
+        hourIdx: state.hourIdx,
+        gender: state.gender,
+        mode: state.mode,
+        isLeapMonth: state.isLeapMonth,
+        jasiMode: state.jasiMode,
+        targetYear: state.targetYear,
+      };
+      const existing = getSavedCharts().filter((x) => x.label !== label);
+      const next = [{ label, data }, ...existing].slice(0, 6);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      renderSavedCharts();
+      if (els.actionFeedback) els.actionFeedback.textContent = '명식을 저장했습니다.';
+    });
+  }
+
+  if (els.copySummaryBtn) {
+    els.copySummaryBtn.addEventListener('click', async () => {
+      const chart = calculateChart(state);
+      const animal = CLASSIC_DATA.jeonsaeng[chart.jeonsaengIdx];
+      const bone = CLASSIC_DATA.golgyeok[chart.golgyeokIdx];
+      const pillarsText = chart.pillars
+        .map((p) => `${p.title}: ${p.ganji || p.jiji.ko}(${p.jiji.hanja}) · ${p.cheonseong.name}성(${p.yukdo.name}) · ${p.sinsal.name}/${p.unseong.name}`)
+        .join('\n');
+      const text = `[달마일장금 · 당사주 명반]\n${state.birthYear}년 음력 ${state.isLeapMonth ? '윤' : ''}${state.month}월 ${state.day}일 ${JIJI[state.hourIdx].ko}시 (${state.gender === 'male' ? '남명' : '여명'})\n\n${pillarsText}\n전생록: ${animal.name}(${animal.hanja}) / 골격: ${bone.name}(${bone.hanja})\n${chart.yearFortune.year}년 세운: ${chart.yearFortune.sinsal.name} · ${chart.yearFortune.unseong.full} (${chart.yearFortune.samjaeLabel || '삼재 아님'})`;
+      try {
+        await navigator.clipboard.writeText(text);
+        if (els.actionFeedback) els.actionFeedback.textContent = '명식 요약을 복사했습니다.';
+      } catch {
+        if (els.actionFeedback) els.actionFeedback.textContent = '클립보드 복사에 실패했습니다.';
+      }
+    });
+  }
+
+  if (els.copyShareBtn) {
+    els.copyShareBtn.addEventListener('click', async () => {
+      syncURLFromState();
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        if (els.actionFeedback) els.actionFeedback.textContent = '공유 링크를 복사했습니다.';
+      } catch {
+        if (els.actionFeedback) els.actionFeedback.textContent = '링크 복사에 실패했습니다.';
+      }
+    });
+  }
+
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       closeLightbox();
@@ -835,6 +1008,7 @@ function attachEvents() {
   });
 }
 
+loadStateFromURL();
 populateSelects();
 attachEvents();
 renderAll();

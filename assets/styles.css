@@ -199,6 +199,35 @@ button:focus-visible {
   font-size: 0.92rem;
 }
 
+.month-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.month-row select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.leap-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.leap-label input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--indigo);
+}
+
 .input-helpers {
   margin-top: 0.85rem;
   padding-top: 0.75rem;
@@ -513,6 +542,52 @@ button:focus-visible {
 .relation-item.good {
   border-left-color: var(--pine);
   background: var(--pine-soft);
+}
+
+.chart-actions {
+  margin-top: 0.9rem;
+  padding-top: 0.85rem;
+  border-top: 1px dashed var(--rule);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.saved-charts-row {
+  margin-top: 0.65rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.saved-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.8rem;
+}
+
+.saved-chip-load {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.saved-chip-del {
+  background: none;
+  border: none;
+  padding: 0 0.15rem;
+  cursor: pointer;
+  color: var(--ink-muted);
+  font-weight: 700;
 }
 
 /* Tabs */
@@ -949,8 +1024,13 @@ button:focus-visible {
   .mode-btn {
     min-height: 44px;
     padding: 0.5rem 0.4rem;
-    font-size: 0.84rem;
+    font-size: 0.86rem;
     text-align: center;
+    white-space: nowrap;
+  }
+
+  .mode-sub {
+    display: none;
   }
 
   .input-panel {

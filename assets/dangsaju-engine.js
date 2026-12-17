@@ -213,6 +213,31 @@ export function findPairRelations(indicesWithLabels) {
   return findings;
 }
 
+// 24절기(태양 황경) 계산: KST 기준 특정 시각의 태양 황경(0~360도)
+export function getSolarLongitudeKST(y, m, d, hourKST = 12) {
+  const utcMs = Date.UTC(y, m - 1, d, hourKST - 9, 0, 0);
+  const jd = utcMs / 86400000 + 2440587.5;
+  const T = (jd - 2451545.0) / 36525.0;
+  const L0 = 280.46646 + 36000.76983 * T + 0.0003032 * T * T;
+  const M = 357.52911 + 35999.05029 * T - 0.0001537 * T * T;
+  const Mrad = (M * Math.PI) / 180;
+  const C =
+    (1.914602 - 0.004817 * T - 0.000014 * T * T) * Math.sin(Mrad) +
+    (0.019993 - 0.000101 * T) * Math.sin(2 * Mrad) +
+    0.000289 * Math.sin(3 * Mrad);
+  return (((L0 + C) % 360) + 360) % 360;
+}
+
+export function getSolarTermYearMonth(y, m, d, hourIdx = 6) {
+  // 시진 대략 시각(KST): 자시(0)->0시, 축시(1)->2시 ... 유시(9)->18시
+  const approxHour = hourIdx * 2;
+  const lon = getSolarLongitudeKST(y, m, d, approxHour);
+  const monthIdx = (Math.floor(((lon - 315 + 360) % 360) / 30) + 2) % 12;
+  // 1~2월 초 입춘(315도) 이전이면 전년도로 판정
+  const termYear = m <= 2 && lon >= 255 && lon < 315 ? y - 1 : y;
+  return { termYear, monthIdx, lon };
+}
+
 export function calculateChart({
   birthYear = 1972,
   yearIdx,
@@ -222,6 +247,7 @@ export function calculateChart({
   gender,
   mode = 'manseryeok',
   isLeapMonth = false,
+  jasiMode = 'yajasi', // 'yajasi' (당일 일주) | 'jojasi' (익일 일주)
   targetYear = 2026,
 }) {
   const effectiveYearIdx = birthYear ? getYearJijiIdx(birthYear) : yearIdx;
@@ -232,16 +258,27 @@ export function calculateChart({
   let dayPillarIdx;
   let hourPillarIdx;
   let ganjis = { year: '', month: '', day: '', hour: '' };
+  let manseryeokNote = '';
 
   if (mode === 'manseryeok') {
     const sol = lunarToSolar(birthYear, month, day, isLeapMonth);
-    const yearGanIdx = (((birthYear - 4) % 10) + 10) % 10;
-    yearPillarIdx = effectiveYearIdx;
-    monthPillarIdx = (month + 1) % 12; // 1월=인(2), 2월=묘(3), ...
-    const monthGanIdx = (((yearGanIdx % 5) * 2 + 2 + (month - 1)) % 10 + 10) % 10;
-
     if (sol) {
-      const dg = getDayGanji(sol.y, sol.m, sol.d);
+      const { termYear, monthIdx } = getSolarTermYearMonth(sol.y, sol.m, sol.d, hourIdx);
+      const yearGanIdx = (((termYear - 4) % 10) + 10) % 10;
+      yearPillarIdx = getYearJijiIdx(termYear);
+      monthPillarIdx = monthIdx;
+      const monthOffsetFromIn = (((monthIdx - 2) % 12) + 12) % 12;
+      const monthGanIdx = (((yearGanIdx % 5) * 2 + 2 + monthOffsetFromIn) % 10 + 10) % 10;
+
+      // 조자시(익일 일주) 선택 시 자시(0)는 다음 날 일진 사용
+      let dayY = sol.y, dayM = sol.m, dayD = sol.d;
+      if (hourIdx === 0 && jasiMode === 'jojasi') {
+        const nextDt = new Date(Date.UTC(sol.y, sol.m - 1, sol.d + 1));
+        dayY = nextDt.getUTCFullYear();
+        dayM = nextDt.getUTCMonth() + 1;
+        dayD = nextDt.getUTCDate();
+      }
+      const dg = getDayGanji(dayY, dayM, dayD);
       dayPillarIdx = dg.jiIdx;
       const hourGanIdx = (((dg.ganIdx % 5) * 2 + hourIdx) % 10 + 10) % 10;
       hourPillarIdx = hourIdx;
@@ -251,7 +288,9 @@ export function calculateChart({
         day: `${CHEONGAN_KO[dg.ganIdx]}${JIJI[dayPillarIdx].ko}`,
         hour: `${CHEONGAN_KO[hourGanIdx]}${JIJI[hourPillarIdx].ko}`,
       };
+      manseryeokNote = `양력 ${sol.y}.${sol.m}.${sol.d} · 절기 기준 ${termYear}년`;
     } else {
+      monthPillarIdx = (month + 1) % 12;
       dayPillarIdx = stepBranch(monthPillarIdx, day, false);
       hourPillarIdx = hourIdx;
     }
@@ -336,6 +375,7 @@ export function calculateChart({
 
   return {
     reverse,
+    manseryeokNote,
     samhap,
     sinsalStart,
     pillars,
