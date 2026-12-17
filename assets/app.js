@@ -512,9 +512,13 @@ function renderTabContent(chart) {
       </div>
     `;
   } else if (tab === 'practice') {
+    const order = ['year', 'month', 'day', 'hour'];
+    const orderedPillars = [...chart.pillars].sort(
+      (a, b) => order.indexOf(a.key) - order.indexOf(b.key)
+    );
     const uniqueStars = [];
     const seen = new Set();
-    chart.pillars.forEach((p) => {
+    orderedPillars.forEach((p) => {
       if (!seen.has(p.cheonseong.name)) {
         seen.add(p.cheonseong.name);
         uniqueStars.push(p);
@@ -532,7 +536,7 @@ function renderTabContent(chart) {
             <h3>1단계 · 정화 대상 (나의 12신살)</h3>
             <p class="panel-note" style="margin-top:0;">명식에 자리한 12신살은 다스리고 정화해야 할 습기와 트라우마입니다.</p>
             <ul style="padding-left:1.15rem;margin:0.5rem 0 0;font-size:0.9rem;">
-              ${chart.pillars
+              ${orderedPillars
                 .map(
                   (p) =>
                     `<li style="margin-bottom:0.4rem;"><strong>${p.title} ${p.sinsal.name}:</strong> ${p.sinsal.desc}</li>`
