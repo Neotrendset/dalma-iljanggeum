@@ -380,9 +380,13 @@ function renderTabContent(chart) {
       day: CLASSIC_DATA.dayStars,
       hour: CLASSIC_DATA.hourStars,
     };
+    const order = ['year', 'month', 'day', 'hour'];
+    const orderedPillars = [...chart.pillars].sort(
+      (a, b) => order.indexOf(a.key) - order.indexOf(b.key)
+    );
     els.tabContent.innerHTML = `
       <div class="reading-grid">
-        ${chart.pillars
+        ${orderedPillars
           .map((p) => {
             const entry = datasetMap[p.key][p.cheonseong.name];
             return `
