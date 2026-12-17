@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#F6F2E9" />
+    <title>달마일장금 · 당사주 명반</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="site-header">
+        <div class="brand">
+          <div class="brand-seal" aria-hidden="true">一掌<br />金圖</div>
+          <div>
+            <h1>달마일장금 · 당사주 명반</h1>
+            <p>「당사주와 일장경」 고서 원문·도설 기반 왼손 장법 및 육도(六道) 운명 풀이</p>
+          </div>
+        </div>
+        <div class="mode-switch" role="group" aria-label="포국 계산 방식">
+          <button type="button" class="mode-btn" data-mode="iljanggeum" aria-pressed="true">
+            달마일장금 (남순여역)
+          </button>
+          <button type="button" class="mode-btn" data-mode="dangsaju" aria-pressed="false">
+            당사주 (남녀순행)
+          </button>
+        </div>
+      </header>
+
+      <section class="input-panel" aria-label="생년월일시 입력">
+        <div class="input-mobile-bar">
+          <div class="input-summary-text" id="inputSummaryText">닭띠 · 음력 3월 4일 · 인시 · 남명</div>
+          <button
+            type="button"
+            id="toggleInputBtn"
+            class="btn-secondary toggle-input-btn"
+            aria-expanded="true"
+            aria-controls="inputBody"
+          >
+            입력 접기
+          </button>
+        </div>
+        <div id="inputBody" class="input-body">
+          <div class="input-grid">
+          <div class="field">
+            <label for="yearSelect">띠 (음력 생년)</label>
+            <select id="yearSelect"></select>
+          </div>
+          <div class="field">
+            <label for="monthSelect">생월 (음력)</label>
+            <select id="monthSelect"></select>
+          </div>
+          <div class="field">
+            <label for="daySelect">생일 (음력)</label>
+            <select id="daySelect"></select>
+          </div>
+          <div class="field">
+            <label for="hourSelect">출생시 (12시진)</label>
+            <select id="hourSelect"></select>
+          </div>
+          <div class="field">
+            <label for="genderSelect">성별</label>
+            <select id="genderSelect">
+              <option value="male">남명 (男命)</option>
+              <option value="female">여명 (女命)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="targetYearInput">세운 기준연도</label>
+            <input id="targetYearInput" type="number" min="1900" max="2100" value="2026" />
+          </div>
+        </div>
+
+        <div class="input-helpers">
+          <div class="solar-box">
+            <label for="solarDateInput">양력으로 음력 찾기</label>
+            <input id="solarDateInput" type="date" />
+            <button type="button" id="solarConvertBtn" class="btn-secondary">음력 변환 적용</button>
+            <span id="solarFeedback" class="solar-feedback" aria-live="polite"></span>
+          </div>
+          <div class="presets">
+            <span>문헌 예시:</span>
+            <button type="button" class="preset-btn" data-preset="rooster">닭띠 3월 4일 인시</button>
+            <button type="button" class="preset-btn" data-preset="tiger">범띠 6월 4일 오시</button>
+            <button type="button" class="preset-btn" data-preset="female">말띠 여명 8월 15일 진시</button>
+          </div>
+        </div>
+        </div>
+      </section>
+
+      <main>
+        <section class="hero-grid" aria-label="왼손 장법 및 사주 명반">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>왼손 일장도 (左掌圖)</h2>
+              <span id="palmNote" class="panel-note"></span>
+            </div>
+            <div class="palm-wrap">
+              <div id="palmContainer"></div>
+              <div id="jointInspector" class="joint-inspector"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>사주 명식 (四柱命式)</h2>
+              <span class="panel-note">년주 조상덕 · 월주 부모덕 · 일주 부부연 · 시주 자손연</span>
+            </div>
+            <div id="pillarsGrid" class="pillars-grid"></div>
+            <div id="summaryStrip" class="summary-strip"></div>
+            <div id="relationsList" class="relations-list"></div>
+          </div>
+        </section>
+
+        <nav class="tabs-nav" role="tablist" aria-label="상세 풀이 메뉴">
+          <button type="button" class="tab-btn" role="tab" data-tab="stars" aria-selected="true">
+            12성좌 풀이
+          </button>
+          <button type="button" class="tab-btn" role="tab" data-tab="pastlife" aria-selected="false">
+            전생록 · 골격론
+          </button>
+          <button type="button" class="tab-btn" role="tab" data-tab="fortune" aria-selected="false">
+            세운 · 삼재 · 12년운
+          </button>
+          <button type="button" class="tab-btn" role="tab" data-tab="practice" aria-selected="false">
+            정화 · 관음기도법
+          </button>
+          <button type="button" class="tab-btn" role="tab" data-tab="archive" aria-selected="false">
+            도설 · 원문 그림
+          </button>
+        </nav>
+
+        <section id="tabContent" class="tab-panel" aria-live="polite"></section>
+      </main>
+    </div>
+
+    <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="원본 도설 확대 보기">
+      <div class="lightbox-inner">
+        <div class="lightbox-bar">
+          <strong id="lightboxCaption"></strong>
+          <button type="button" id="lightboxClose" class="btn-secondary">닫기</button>
+        </div>
+        <img id="lightboxImg" src="" alt="" />
+      </div>
+    </div>
+
+    <script type="module" src="assets/app.js"></script>
+  </body>
+</html>

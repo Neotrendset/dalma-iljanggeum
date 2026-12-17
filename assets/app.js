@@ -1,0 +1,647 @@
+import {
+  JIJI,
+  CHEONSEONG,
+  YUKDO_INFO,
+  SINSAL,
+  UNSEONG,
+  PALM_POSITIONS,
+  calculateChart,
+  solarToLunar,
+} from './dangsaju-engine.js';
+import { CLASSIC_DATA } from './dangsaju-data.js';
+
+const ARCHIVE_DIAGRAMS = [
+  { img: 'darma/img01.webp', title: '왼손 12지지 장법 기본도' },
+  { img: 'darma/img13.webp', title: '전통 일장 도설 · 命 (육도·12천성)' },
+  { img: 'darma/img14.webp', title: '전통 일장 도설 · 左掌 (남순·여역)' },
+  { img: 'darma/img02.webp', title: '육합(六合)의 그림' },
+  { img: 'darma/img03.webp', title: '지지삼합 · 오인술(午寅戌)' },
+  { img: 'darma/img04.webp', title: '지지삼합 · 묘해미(卯亥未)' },
+  { img: 'darma/img05.webp', title: '지지삼합 · 자신진(子申辰)' },
+  { img: 'darma/img06.webp', title: '지지삼합 · 유사축(酉巳丑)' },
+  { img: 'darma/img07.webp', title: '지지방합(地支方合)의 그림' },
+  { img: 'darma/img08.webp', title: '상충(相沖)의 그림' },
+  { img: 'darma/img09.webp', title: '육해살(六害殺)의 그림' },
+  { img: 'darma/img10.webp', title: '원진살(怨嗔殺)의 그림' },
+  { img: 'darma/img11.webp', title: '육파살(六破殺)의 그림' },
+  { img: 'darma/img12.webp', title: '자형살·상형살·삼형살' },
+];
+
+const state = {
+  yearIdx: 9, // 닭띠 (문헌 예시 기본값)
+  month: 3,
+  day: 4,
+  hourIdx: 2, // 인시
+  gender: 'male',
+  mode: 'iljanggeum', // 'iljanggeum' | 'dangsaju'
+  targetYear: 2026,
+  activeTab: 'stars',
+  inspectedJijiIdx: 9,
+};
+
+const els = {
+  yearSelect: document.getElementById('yearSelect'),
+  monthSelect: document.getElementById('monthSelect'),
+  daySelect: document.getElementById('daySelect'),
+  hourSelect: document.getElementById('hourSelect'),
+  genderSelect: document.getElementById('genderSelect'),
+  targetYearInput: document.getElementById('targetYearInput'),
+  solarDateInput: document.getElementById('solarDateInput'),
+  solarConvertBtn: document.getElementById('solarConvertBtn'),
+  solarFeedback: document.getElementById('solarFeedback'),
+  inputSummaryText: document.getElementById('inputSummaryText'),
+  toggleInputBtn: document.getElementById('toggleInputBtn'),
+  inputBody: document.getElementById('inputBody'),
+  modeButtons: document.querySelectorAll('.mode-btn'),
+  presetButtons: document.querySelectorAll('.preset-btn'),
+  palmContainer: document.getElementById('palmContainer'),
+  jointInspector: document.getElementById('jointInspector'),
+  palmNote: document.getElementById('palmNote'),
+  pillarsGrid: document.getElementById('pillarsGrid'),
+  summaryStrip: document.getElementById('summaryStrip'),
+  relationsList: document.getElementById('relationsList'),
+  tabButtons: document.querySelectorAll('.tab-btn'),
+  tabContent: document.getElementById('tabContent'),
+  lightbox: document.getElementById('lightbox'),
+  lightboxImg: document.getElementById('lightboxImg'),
+  lightboxCaption: document.getElementById('lightboxCaption'),
+  lightboxClose: document.getElementById('lightboxClose'),
+};
+
+function populateSelects() {
+  els.yearSelect.innerHTML = JIJI.map(
+    (z) => `<option value="${z.idx}">${z.animal}띠 (${z.ko} · ${z.hanja})</option>`
+  ).join('');
+  els.monthSelect.innerHTML = Array.from({ length: 12 }, (_, i) => i + 1)
+    .map((m) => `<option value="${m}">음력 ${m}월</option>`)
+    .join('');
+  els.daySelect.innerHTML = Array.from({ length: 30 }, (_, i) => i + 1)
+    .map((d) => `<option value="${d}">음력 ${d}일</option>`)
+    .join('');
+  els.hourSelect.innerHTML = JIJI.map(
+    (z) => `<option value="${z.idx}">${z.time}</option>`
+  ).join('');
+}
+
+function syncControls() {
+  els.yearSelect.value = String(state.yearIdx);
+  els.monthSelect.value = String(state.month);
+  els.daySelect.value = String(state.day);
+  els.hourSelect.value = String(state.hourIdx);
+  els.genderSelect.value = state.gender;
+  els.targetYearInput.value = String(state.targetYear);
+
+  els.modeButtons.forEach((btn) => {
+    btn.setAttribute('aria-pressed', btn.dataset.mode === state.mode ? 'true' : 'false');
+  });
+
+  if (els.inputSummaryText) {
+    const z = JIJI[state.yearIdx];
+    const h = JIJI[state.hourIdx];
+    const gLabel = state.gender === 'male' ? '남명' : '여명';
+    els.inputSummaryText.textContent = `${z.animal}띠 · 음 ${state.month}/${state.day} · ${h.ko}시 · ${gLabel}`;
+  }
+}
+
+function renderPalmSVG(chart) {
+  const pillarMarks = new Map();
+  chart.pillars.forEach((p) => {
+    const shortLabel = p.title[0]; // 년, 월, 일, 시
+    const existing = pillarMarks.get(p.jiji.idx) || [];
+    existing.push(shortLabel);
+    pillarMarks.set(p.jiji.idx, existing);
+  });
+
+  // 4 fingers columns x=26, 108, 190, 272; width=74; rows y=24, 92, 160, 228
+  const colX = [24, 108, 192, 276];
+  const rowY = [26, 94, 162, 230];
+
+  const fingerLabels = [
+    { x: colX[0] + 36, y: 16, text: '검지' },
+    { x: colX[1] + 36, y: 16, text: '중지' },
+    { x: colX[2] + 36, y: 16, text: '약지' },
+    { x: colX[3] + 36, y: 16, text: '새끼' },
+  ];
+
+  // Finger outlines behind joints
+  const fingerBackdrops = [
+    { x: colX[0] - 4, y: 20, w: 80, h: 274, rx: 18 },
+    { x: colX[1] - 4, y: 20, w: 80, h: 274, rx: 18 },
+    { x: colX[2] - 4, y: 20, w: 80, h: 274, rx: 18 },
+    { x: colX[3] - 4, y: 20, w: 80, h: 274, rx: 18 },
+  ];
+
+  const jointsMarkup = PALM_POSITIONS.map((pos) => {
+    const z = JIJI[pos.idx];
+    const star = CHEONSEONG[pos.idx];
+    const sinsalIdx = (((pos.idx - chart.sinsalStart) % 12) + 12) % 12;
+    const sinsal = SINSAL[sinsalIdx];
+    const marks = pillarMarks.get(pos.idx) || [];
+    const isHit = marks.length > 0;
+    const isInspected = state.inspectedJijiIdx === pos.idx;
+
+    const x = colX[pos.col];
+    const y = rowY[pos.row];
+    const fill = isHit ? '#FDF3F2' : isInspected ? '#EEF3F8' : '#FBF9F3';
+    const stroke = isHit ? '#B91C1C' : isInspected ? '#1E3A5F' : '#C6BFA9';
+    const strokeW = isHit || isInspected ? 2.2 : 1;
+
+    const badgeText = marks.join('·');
+    const badgeW = badgeText.length * 11 + 10;
+
+    return `
+      <g class="joint-node" data-jiji="${pos.idx}" role="button" tabindex="0" aria-label="${z.ko}(${z.hanja}) ${star.name}">
+        <rect x="${x}" y="${y}" width="72" height="58" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" />
+        <text x="${x + 9}" y="${y + 21}" font-family="Noto Serif KR, serif" font-size="14" font-weight="700" fill="#1C1917">${z.hanja} ${z.ko}</text>
+        <text x="${x + 9}" y="${y + 37}" font-size="11.5" font-weight="600" fill="#1E3A5F">${star.name} · ${star.yukdo}</text>
+        <text x="${x + 9}" y="${y + 51}" font-size="10.5" fill="#57534E">${sinsal.short}살 · ${UNSEONG[sinsalIdx].name}</text>
+        ${
+          isHit
+            ? `<rect x="${x + 70 - badgeW}" y="${y - 8}" width="${badgeW}" height="17" rx="3" fill="#B91C1C" />
+               <text x="${x + 70 - badgeW / 2}" y="${y + 4}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">${badgeText}</text>`
+            : ''
+        }
+      </g>
+    `;
+  }).join('');
+
+  const directionLabel = chart.reverse
+    ? '여명 역행 (女逆 · 반시계 방향)'
+    : state.mode === 'iljanggeum'
+      ? '남명 순행 (男順 · 시계 방향)'
+      : '당사주 순행 (시계 방향)';
+
+  els.palmNote.textContent = directionLabel;
+
+  els.palmContainer.innerHTML = `
+    <svg class="palm-svg" viewBox="0 0 372 348" aria-label="달마일장금 왼손 장법">
+      ${fingerLabels
+        .map(
+          (f) =>
+            `<text x="${f.x}" y="${f.y}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#57534E">${f.text}</text>`
+        )
+        .join('')}
+      ${fingerBackdrops
+        .map(
+          (b) =>
+            `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${b.rx}" fill="#EDE7D9" stroke="#D6CEBE" stroke-width="1" />`
+        )
+        .join('')}
+      <!-- 손바닥 중앙 命 -->
+      <rect x="108" y="102" width="156" height="114" rx="14" fill="#F6F2E9" stroke="#C6BFA9" stroke-width="1.2" stroke-dasharray="4 3" />
+      <text x="186" y="152" text-anchor="middle" font-family="Noto Serif KR, serif" font-size="26" font-weight="700" fill="#9A6B2F">命</text>
+      <text x="186" y="176" text-anchor="middle" font-size="11.5" fill="#57534E">${chart.reverse ? '← 역행(女逆)' : '순행(順行) →'}</text>
+      <text x="186" y="195" text-anchor="middle" font-size="10.5" fill="#57534E">${chart.samhap.name}</text>
+      ${jointsMarkup}
+      <text x="186" y="324" text-anchor="middle" font-size="11.5" fill="#57534E">마디를 누르면 해당 지지·천성·신살 상세를 확인합니다</text>
+    </svg>
+  `;
+
+  els.palmContainer.querySelectorAll('.joint-node').forEach((node) => {
+    const pick = () => {
+      state.inspectedJijiIdx = Number(node.dataset.jiji);
+      renderPalmSVG(chart);
+      renderJointInspector(chart);
+    };
+    node.addEventListener('click', pick);
+    node.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        pick();
+      }
+    });
+  });
+}
+
+function renderJointInspector(chart) {
+  const idx = state.inspectedJijiIdx;
+  const z = JIJI[idx];
+  const star = CHEONSEONG[idx];
+  const yukdo = YUKDO_INFO[star.yukdo];
+  const offset = (((idx - chart.sinsalStart) % 12) + 12) % 12;
+  const sinsal = SINSAL[offset];
+  const unseong = UNSEONG[offset];
+
+  els.jointInspector.innerHTML = `
+    <div class="joint-inspector-title">${z.ko}(${z.hanja} · ${z.animal}) — ${star.name}성(${star.hanja} · ${star.keyword})</div>
+    <div>
+      <strong>육도:</strong> ${yukdo.name}(${yukdo.hanja}) · <strong>주관 관음:</strong> ${yukdo.gwanseum} (${yukdo.samhak})
+    </div>
+    <div>
+      <strong>도설 병기:</strong> ${star.outerRight} · ${star.outerLeft} &nbsp;|&nbsp; <strong>현재 명조 기준:</strong> ${sinsal.name}(${unseong.name})
+    </div>
+  `;
+}
+
+function renderChartSummary(chart) {
+  els.pillarsGrid.innerHTML = chart.pillars
+    .map((p) => {
+      const sinsalToneClass =
+        p.sinsal.tone === 'good'
+          ? 'badge-good'
+          : p.sinsal.tone === 'caution'
+            ? 'badge-caution'
+            : 'badge-neutral';
+      const isActive = state.inspectedJijiIdx === p.jiji.idx;
+      return `
+        <article class="pillar-card ${isActive ? 'is-active' : ''}" data-jiji="${p.jiji.idx}" role="button" tabindex="0">
+          <div class="pillar-top">
+            <strong>${p.title}</strong>
+            <span>${p.role}</span>
+          </div>
+          <div class="pillar-jiji">${p.jiji.hanja} <small style="font-size:0.9rem;font-weight:500;">${p.jiji.ko}(${p.jiji.animal})</small></div>
+          <div class="pillar-star">${p.cheonseong.name}성 <small style="font-weight:400;color:#57534E;">(${p.cheonseong.keyword})</small></div>
+          <div class="badge-row">
+            <span class="badge badge-yukdo">${p.yukdo.name}</span>
+            <span class="badge ${sinsalToneClass}">${p.sinsal.name}</span>
+            <span class="badge badge-neutral">${p.unseong.full}</span>
+          </div>
+          <div class="pillar-meta">
+            <div>시기: ${p.period}</div>
+            <div>관음: ${p.yukdo.gwanseum.split('(')[0]}</div>
+          </div>
+        </article>
+      `;
+    })
+    .join('');
+
+  els.pillarsGrid.querySelectorAll('.pillar-card').forEach((card) => {
+    const selectPillar = () => {
+      state.inspectedJijiIdx = Number(card.dataset.jiji);
+      renderPalmSVG(chart);
+      renderJointInspector(chart);
+      renderChartSummary(chart);
+    };
+    card.addEventListener('click', selectPillar);
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        selectPillar();
+      }
+    });
+  });
+
+  const animal = CLASSIC_DATA.jeonsaeng[chart.jeonsaengIdx];
+  const bone = CLASSIC_DATA.golgyeok[chart.golgyeokIdx];
+  const yf = chart.yearFortune;
+  const samjaeText = yf.samjaeLabel
+    ? `${yf.samjaeLabel}${yf.isBadSamjae ? ' (악삼재 주의)' : ''}`
+    : '삼재 아님';
+
+  els.summaryStrip.innerHTML = `
+    <div class="summary-box">
+      <div class="summary-box-label">전생록 (십이금수)</div>
+      <div class="summary-box-val">${animal.name} (${animal.hanja})</div>
+    </div>
+    <div class="summary-box">
+      <div class="summary-box-label">인명골격논</div>
+      <div class="summary-box-val">${bone.name} (${bone.hanja})</div>
+    </div>
+    <div class="summary-box">
+      <div class="summary-box-label">${yf.year}년(${yf.jiji.ko}년) 세운</div>
+      <div class="summary-box-val">${yf.sinsal.name} · ${yf.unseong.full}</div>
+    </div>
+    <div class="summary-box">
+      <div class="summary-box-label">${yf.year}년 삼재 여부</div>
+      <div class="summary-box-val" style="color:${yf.samjaeLabel ? 'var(--vermilion)' : 'var(--pine)'}">${samjaeText}</div>
+    </div>
+  `;
+
+  if (chart.pillarRelations.length === 0) {
+    els.relationsList.innerHTML = `<div class="relation-item good">사주 내 지지끼리 두드러진 형·충·파·해·동착살이 보이지 않습니다.</div>`;
+  } else {
+    els.relationsList.innerHTML = chart.pillarRelations
+      .map(
+        (r) =>
+          `<div class="relation-item ${r.tone}"><strong>${r.type}</strong> · ${r.title} — ${r.desc}</div>`
+      )
+      .join('');
+  }
+}
+
+function renderTabContent(chart) {
+  const tab = state.activeTab;
+  els.tabButtons.forEach((b) =>
+    b.setAttribute('aria-selected', b.dataset.tab === tab ? 'true' : 'false')
+  );
+
+  if (tab === 'stars') {
+    const datasets = [
+      CLASSIC_DATA.yearStars,
+      CLASSIC_DATA.monthStars,
+      CLASSIC_DATA.dayStars,
+      CLASSIC_DATA.hourStars,
+    ];
+    els.tabContent.innerHTML = `
+      <div class="reading-grid">
+        ${chart.pillars
+          .map((p, i) => {
+            const entry = datasets[i][p.cheonseong.name];
+            return `
+              <article class="reading-card">
+                <div class="reading-head">
+                  <div>
+                    <h3>${p.title} · ${p.cheonseong.name}성 (${p.cheonseong.hanja})</h3>
+                    <div class="panel-note">${p.period} · ${p.role} · ${p.yukdo.name}(${p.yukdo.gwanseum})</div>
+                  </div>
+                  <span class="badge badge-neutral">${p.sinsal.name} · ${p.unseong.name}</span>
+                </div>
+                <div class="reading-body">
+                  <img class="woodblock-thumb" src="${entry.img}" alt="${p.title} ${p.cheonseong.name} 목판 삽화" data-zoom="${entry.img}" data-caption="${p.title} · ${entry.title}" />
+                  <div>
+                    <p class="classical-prose">${entry.text}</p>
+                    <p class="panel-note" style="margin-top:0.55rem;"><strong>12신살(${p.sinsal.name}):</strong> ${p.sinsal.desc}<br><strong>12운성(${p.unseong.full}):</strong> ${p.unseong.desc}</p>
+                  </div>
+                </div>
+              </article>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+  } else if (tab === 'pastlife') {
+    const animal = CLASSIC_DATA.jeonsaeng[chart.jeonsaengIdx];
+    const bone = CLASSIC_DATA.golgyeok[chart.golgyeokIdx];
+    els.tabContent.innerHTML = `
+      <div class="reading-grid">
+        <article class="reading-card">
+          <div class="reading-head">
+            <div>
+              <h3>전생록(前生錄) · ${animal.name} (${animal.hanja})</h3>
+              <div class="panel-note">띠(${JIJI[state.yearIdx].animal})와 생월(음력 ${state.month}월)로 본 십이금수 심성궁</div>
+            </div>
+          </div>
+          <div class="reading-body">
+            <img class="woodblock-thumb" src="${animal.img}" alt="${animal.name} 삽화" data-zoom="${animal.img}" data-caption="전생록 · ${animal.name}(${animal.hanja})" />
+            <p class="classical-prose">${animal.text}</p>
+          </div>
+        </article>
+        <article class="reading-card">
+          <div class="reading-head">
+            <div>
+              <h3>인명골격논(人命骨格論) · ${bone.name} (${bone.hanja})</h3>
+              <div class="panel-note">띠(${JIJI[state.yearIdx].animal})와 생월(음력 ${state.month}월)로 본 타고난 골격과 기질</div>
+            </div>
+          </div>
+          <div class="reading-body">
+            <img class="woodblock-thumb" src="${bone.img}" alt="${bone.name} 삽화" data-zoom="${bone.img}" data-caption="인명골격논 · ${bone.name}(${bone.hanja})" />
+            <p class="classical-prose">${bone.text}</p>
+          </div>
+        </article>
+      </div>
+    `;
+  } else if (tab === 'fortune') {
+    const yf = chart.yearFortune;
+    const samjaeInfo = `${JIJI[chart.samjae.deul].ko}년(들삼재) · ${JIJI[chart.samjae.nul].ko}년(눌삼재) · ${JIJI[chart.samjae.nal].ko}년(날삼재) / 악삼재: ${JIJI[chart.samjae.bad].ko}년`;
+    els.tabContent.innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <h2>${yf.year}년 (${yf.jiji.hanja} · ${yf.jiji.animal}의 해) 세운 및 12년 순환</h2>
+          <span class="panel-note">삼재띠: ${samjaeInfo}</span>
+        </div>
+        <div class="summary-strip" style="margin-top:0;margin-bottom:1rem;">
+          <div class="summary-box">
+            <div class="summary-box-label">세운 12천성</div>
+            <div class="summary-box-val">${yf.cheonseong.name}성 (${yf.cheonseong.keyword})</div>
+          </div>
+          <div class="summary-box">
+            <div class="summary-box-label">세운 12신살</div>
+            <div class="summary-box-val">${yf.sinsal.name}</div>
+            <div class="panel-note">${yf.sinsal.desc}</div>
+          </div>
+          <div class="summary-box">
+            <div class="summary-box-label">세운 12운성</div>
+            <div class="summary-box-val">${yf.unseong.full}</div>
+            <div class="panel-note">${yf.unseong.desc}</div>
+          </div>
+        </div>
+        ${
+          chart.yearRelations.length > 0
+            ? `<div class="relations-list" style="margin-bottom:1rem;">
+                ${chart.yearRelations
+                  .map(
+                    (r) =>
+                      `<div class="relation-item ${r.tone}"><strong>${r.type}</strong> · ${r.title} — ${r.desc}</div>`
+                  )
+                  .join('')}
+              </div>`
+            : ''
+        }
+        <div class="cycle-table-wrap">
+          <table class="cycle-table">
+            <thead>
+              <tr>
+                <th>연도</th>
+                <th>지지(띠)</th>
+                <th>12천성</th>
+                <th>12신살</th>
+                <th>12운성</th>
+                <th>삼재</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${chart.cycle12
+                .map(
+                  (row) => `
+                  <tr class="${row.year === state.targetYear ? 'is-target' : ''}">
+                    <td>${row.year}년</td>
+                    <td>${row.jiji.ko}(${row.jiji.hanja}·${row.jiji.animal})</td>
+                    <td>${row.cheonseong.name} (${row.cheonseong.keyword})</td>
+                    <td>${row.sinsal.name}</td>
+                    <td>${row.unseong.full}</td>
+                    <td>${row.samjaeLabel ? `${row.samjaeLabel}${row.isBadSamjae ? ' · 악삼재' : ''}` : '—'}</td>
+                  </tr>
+                `
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  } else if (tab === 'practice') {
+    const uniqueStars = [];
+    const seen = new Set();
+    chart.pillars.forEach((p) => {
+      if (!seen.has(p.cheonseong.name)) {
+        seen.add(p.cheonseong.name);
+        uniqueStars.push(p);
+      }
+    });
+
+    els.tabContent.innerHTML = `
+      <div class="panel" style="margin-bottom:1rem;">
+        <div class="panel-head">
+          <h2>당사주 응용 · 12신살 정화와 12천성 관음기도</h2>
+          <span class="panel-note">먼저 내면의 충동·장애(12신살)를 정화한 뒤, 복덕의 별(12천성)을 주관하는 관음보살께 발원합니다.</span>
+        </div>
+        <div class="practice-grid">
+          <div class="practice-card">
+            <h3>1단계 · 정화 대상 (나의 12신살)</h3>
+            <p class="panel-note" style="margin-top:0;">명식에 자리한 12신살은 다스리고 정화해야 할 습기와 트라우마입니다.</p>
+            <ul style="padding-left:1.15rem;margin:0.5rem 0 0;font-size:0.9rem;">
+              ${chart.pillars
+                .map(
+                  (p) =>
+                    `<li style="margin-bottom:0.4rem;"><strong>${p.title} ${p.sinsal.name}:</strong> ${p.sinsal.desc}</li>`
+                )
+                .join('')}
+            </ul>
+          </div>
+          <div class="practice-card">
+            <h3>2단계 · 기도 대상 (육도별 관음보살)</h3>
+            <p class="panel-note" style="margin-top:0;">명식의 12천성이 속한 육도(六道)에 따라 주관 관음보살과 삼학(계·정·혜)을 닦습니다.</p>
+            <ul style="padding-left:1.15rem;margin:0.5rem 0 0;font-size:0.9rem;">
+              ${uniqueStars
+                .map(
+                  (p) =>
+                    `<li style="margin-bottom:0.45rem;"><strong>${p.cheonseong.name}성 (${p.yukdo.name}):</strong> ${p.yukdo.gwanseum} · ${p.yukdo.samhak}<br><span class="panel-note">${p.yukdo.desc}</span></li>`
+                )
+                .join('')}
+            </ul>
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (tab === 'archive') {
+    els.tabContent.innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <h2>전통 일장 도설 및 합·충·형·파·해 원문 그림</h2>
+          <span class="panel-note">그림을 클릭하면 크게 볼 수 있습니다.</span>
+        </div>
+        <div class="archive-grid">
+          ${ARCHIVE_DIAGRAMS.map(
+            (d) => `
+            <figure class="archive-card">
+              <img src="${d.img}" alt="${d.title}" data-zoom="${d.img}" data-caption="${d.title}" />
+              <figcaption>${d.title}</figcaption>
+            </figure>
+          `
+          ).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  // Bind zoomable images
+  els.tabContent.querySelectorAll('[data-zoom]').forEach((imgEl) => {
+    imgEl.addEventListener('click', () => {
+      els.lightboxImg.src = imgEl.dataset.zoom;
+      els.lightboxImg.alt = imgEl.dataset.caption || '';
+      els.lightboxCaption.textContent = imgEl.dataset.caption || '';
+      els.lightbox.classList.add('open');
+    });
+  });
+}
+
+function renderAll() {
+  syncControls();
+  const chart = calculateChart(state);
+  renderPalmSVG(chart);
+  renderJointInspector(chart);
+  renderChartSummary(chart);
+  renderTabContent(chart);
+}
+
+function attachEvents() {
+  els.yearSelect.addEventListener('change', (e) => {
+    state.yearIdx = Number(e.target.value);
+    state.inspectedJijiIdx = state.yearIdx;
+    renderAll();
+  });
+  els.monthSelect.addEventListener('change', (e) => {
+    state.month = Number(e.target.value);
+    renderAll();
+  });
+  els.daySelect.addEventListener('change', (e) => {
+    state.day = Number(e.target.value);
+    renderAll();
+  });
+  els.hourSelect.addEventListener('change', (e) => {
+    state.hourIdx = Number(e.target.value);
+    renderAll();
+  });
+  els.genderSelect.addEventListener('change', (e) => {
+    state.gender = e.target.value;
+    renderAll();
+  });
+  els.targetYearInput.addEventListener('change', (e) => {
+    const val = Number(e.target.value);
+    if (val >= 1900 && val <= 2100) {
+      state.targetYear = val;
+      renderAll();
+    }
+  });
+
+  els.modeButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.mode = btn.dataset.mode;
+      renderAll();
+    });
+  });
+
+  els.tabButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.activeTab = btn.dataset.tab;
+      const chart = calculateChart(state);
+      renderTabContent(chart);
+    });
+  });
+
+  els.solarConvertBtn.addEventListener('click', () => {
+    const val = els.solarDateInput.value;
+    if (!val) {
+      els.solarFeedback.textContent = '양력 생년월일을 먼저 선택해 주세요.';
+      return;
+    }
+    const res = solarToLunar(val);
+    if (!res) {
+      els.solarFeedback.textContent = '날짜 변환에 실패했습니다. 음력을 직접 선택해 주세요.';
+      return;
+    }
+    state.yearIdx = res.yearIdx;
+    state.month = res.lunarMonth;
+    state.day = res.lunarDay;
+    state.inspectedJijiIdx = res.yearIdx;
+    els.solarFeedback.textContent = `변환됨: 음력 ${res.lunarYear}년(${JIJI[res.yearIdx].animal}띠) ${res.lunarMonth}월 ${res.lunarDay}일`;
+    renderAll();
+  });
+
+  els.presetButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const p = btn.dataset.preset;
+      if (p === 'rooster') {
+        Object.assign(state, { yearIdx: 9, month: 3, day: 4, hourIdx: 2, gender: 'male', mode: 'dangsaju', targetYear: 2020 });
+      } else if (p === 'tiger') {
+        Object.assign(state, { yearIdx: 2, month: 6, day: 4, hourIdx: 6, gender: 'male', mode: 'dangsaju', targetYear: 2026 });
+      } else if (p === 'female') {
+        Object.assign(state, { yearIdx: 6, month: 8, day: 15, hourIdx: 4, gender: 'female', mode: 'iljanggeum', targetYear: 2026 });
+      }
+      state.inspectedJijiIdx = state.yearIdx;
+      els.solarFeedback.textContent = '';
+      renderAll();
+    });
+  });
+
+  if (els.toggleInputBtn && els.inputBody) {
+    els.toggleInputBtn.addEventListener('click', () => {
+      const collapsed = els.inputBody.classList.toggle('is-collapsed');
+      els.toggleInputBtn.setAttribute('aria-expanded', String(!collapsed));
+      els.toggleInputBtn.textContent = collapsed ? '입력 펼치기' : '입력 접기';
+    });
+  }
+
+  const closeLightbox = () => els.lightbox.classList.remove('open');
+  els.lightboxClose.addEventListener('click', closeLightbox);
+  els.lightbox.addEventListener('click', (e) => {
+    if (e.target === els.lightbox) closeLightbox();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeLightbox();
+  });
+}
+
+populateSelects();
+attachEvents();
+renderAll();
