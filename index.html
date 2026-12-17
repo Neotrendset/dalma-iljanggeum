@@ -17,8 +17,8 @@
     <div class="app-shell">
       <header class="site-header">
         <div class="brand">
-          <div class="brand-seal" aria-hidden="true">一掌<br />金圖</div>
-          <div>
+          <img src="assets/myungsan-logo.png" alt="명산컨설팅 로고" class="brand-logo" />
+          <div class="brand-text">
             <h1>달마일장금 · 당사주 명반</h1>
             <p>「당사주와 일장경」 고서 원문·도설 기반 왼손 장법 및 육도(六道) 운명 풀이</p>
           </div>
@@ -134,10 +134,41 @@
           <button type="button" class="tab-btn" role="tab" data-tab="archive" aria-selected="false">
             도설 · 원문 그림
           </button>
+          <button type="button" class="tab-btn" role="tab" data-tab="glossary" aria-selected="false">
+            용어사전
+          </button>
         </nav>
 
         <section id="tabContent" class="tab-panel" aria-live="polite"></section>
       </main>
+
+      <footer class="site-footer">
+        <div class="footer-brand">
+          <img src="assets/myungsan-logo.png" alt="명산컨설팅" class="footer-logo" />
+          <div>
+            <div class="footer-copy">© 2026 명산컨설팅 (Myungsan Consulting). All rights reserved.</div>
+            <div class="footer-note">원전 참고: 「당사주와 일장경」 전통 도설 · 전생록 · 인명골격논 · 출생 12성좌</div>
+          </div>
+        </div>
+        <div class="footer-actions">
+          <button type="button" id="footerGlossaryBtn" class="btn-secondary">용어사전 열기</button>
+        </div>
+      </footer>
+    </div>
+
+    <div id="glossaryModal" class="lightbox" role="dialog" aria-modal="true" aria-label="용어사전 상세">
+      <div class="glossary-modal-inner">
+        <div class="lightbox-bar">
+          <span id="glossaryModalCat" class="badge badge-neutral"></span>
+          <button type="button" id="glossaryModalClose" class="btn-secondary">닫기</button>
+        </div>
+        <h3 id="glossaryModalTitle" class="glossary-modal-title"></h3>
+        <p id="glossaryModalSummary" class="glossary-modal-summary"></p>
+        <p id="glossaryModalDetail" class="glossary-modal-detail"></p>
+        <div class="glossary-modal-foot">
+          <button type="button" id="glossaryModalGoTab" class="btn-secondary">용어사전 전체 보기</button>
+        </div>
+      </div>
     </div>
 
     <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="원본 도설 확대 보기">

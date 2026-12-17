@@ -78,38 +78,30 @@ button,
 
 .brand {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.9rem;
+  gap: 0.9rem 1.15rem;
 }
 
-.brand-seal {
-  width: 48px;
-  height: 48px;
-  border: 2px solid var(--vermilion);
-  color: var(--vermilion);
-  font-family: var(--font-serif);
-  font-weight: 700;
-  font-size: 1.05rem;
-  line-height: 1.08;
-  display: grid;
-  place-items: center;
-  text-align: center;
-  border-radius: 4px;
-  background: var(--paper-card);
+.brand-logo {
+  height: 44px;
+  width: auto;
+  object-fit: contain;
+  mix-blend-mode: multiply;
   flex-shrink: 0;
 }
 
-.brand h1 {
+.brand-text h1 {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: clamp(1.45rem, 2.5vw, 1.95rem);
+  font-size: clamp(1.35rem, 2.3vw, 1.85rem);
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 
-.brand p {
-  margin: 0.15rem 0 0;
-  font-size: 0.9rem;
+.brand-text p {
+  margin: 0.12rem 0 0;
+  font-size: 0.88rem;
   color: var(--ink-muted);
 }
 
@@ -733,6 +725,188 @@ button:focus-visible {
   font-size: 0.88rem;
 }
 
+/* Term Links & Glossary */
+.term-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-bottom: 1px dotted currentColor;
+  display: inline;
+  text-align: left;
+}
+
+.term-link:hover {
+  color: var(--indigo);
+  border-bottom-style: solid;
+}
+
+.glossary-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.glossary-search {
+  width: 100%;
+  height: 42px;
+  padding: 0 0.85rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+  font-size: 0.95rem;
+}
+
+.glossary-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.glossary-cat-btn {
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink-muted);
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.glossary-cat-btn[aria-pressed='true'] {
+  background: var(--indigo);
+  color: #fff;
+  border-color: var(--indigo);
+}
+
+.glossary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 0.9rem;
+}
+
+.glossary-card {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.glossary-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.glossary-card-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.02rem;
+  font-weight: 700;
+}
+
+.glossary-card-hanja {
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.glossary-card-summary {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--indigo);
+}
+
+.glossary-card-detail {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+  line-height: 1.6;
+}
+
+.glossary-modal-inner {
+  width: min(92vw, 520px);
+  background: var(--paper-card);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 1.15rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.glossary-modal-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.22rem;
+}
+
+.glossary-modal-summary {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--indigo);
+}
+
+.glossary-modal-detail {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.7;
+  color: var(--ink);
+}
+
+.glossary-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 0.35rem;
+  border-top: 1px dashed var(--rule);
+}
+
+/* Footer */
+.site-footer {
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.footer-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.footer-logo {
+  height: 30px;
+  width: auto;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  flex-shrink: 0;
+}
+
+.footer-copy {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.footer-note {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
 @media (max-width: 720px) {
   .app-shell {
     padding: 0.9rem 0.85rem calc(3.5rem + env(safe-area-inset-bottom));
@@ -743,10 +917,22 @@ button:focus-visible {
     padding-bottom: 0.95rem;
   }
 
-  .brand-seal {
-    width: 42px;
-    height: 42px;
-    font-size: 0.92rem;
+  .brand-logo {
+    height: 34px;
+  }
+
+  .glossary-search {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .glossary-cat-btn {
+    min-height: 38px;
+  }
+
+  .site-footer {
+    flex-direction: column;
+    align-items: flex-start;
   }
 
   .brand p {

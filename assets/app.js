@@ -9,6 +9,7 @@ import {
   solarToLunar,
 } from './dangsaju-engine.js';
 import { CLASSIC_DATA } from './dangsaju-data.js';
+import { GLOSSARY_CATEGORIES, GLOSSARY_TERMS } from './glossary-data.js';
 
 const ARCHIVE_DIAGRAMS = [
   { img: 'darma/img01.webp', title: '왼손 12지지 장법 기본도' },
@@ -37,6 +38,8 @@ const state = {
   targetYear: 2026,
   activeTab: 'stars',
   inspectedJijiIdx: 9,
+  glossaryQuery: '',
+  glossaryCategory: 'all',
 };
 
 const els = {
@@ -66,7 +69,38 @@ const els = {
   lightboxImg: document.getElementById('lightboxImg'),
   lightboxCaption: document.getElementById('lightboxCaption'),
   lightboxClose: document.getElementById('lightboxClose'),
+  footerGlossaryBtn: document.getElementById('footerGlossaryBtn'),
+  glossaryModal: document.getElementById('glossaryModal'),
+  glossaryModalCat: document.getElementById('glossaryModalCat'),
+  glossaryModalTitle: document.getElementById('glossaryModalTitle'),
+  glossaryModalSummary: document.getElementById('glossaryModalSummary'),
+  glossaryModalDetail: document.getElementById('glossaryModalDetail'),
+  glossaryModalClose: document.getElementById('glossaryModalClose'),
+  glossaryModalGoTab: document.getElementById('glossaryModalGoTab'),
 };
+
+function termBtn(termId, label) {
+  return `<button type="button" class="term-link" data-term="${termId}">${label}</button>`;
+}
+
+function findGlossaryEntry(key) {
+  const clean = (key || '').replace(/\(.*\)/g, '').trim();
+  return (
+    GLOSSARY_TERMS.find((t) => t.id === key || t.id === clean) ||
+    GLOSSARY_TERMS.find((t) => t.term === clean || t.term.includes(clean))
+  );
+}
+
+function openGlossaryModal(key) {
+  const entry = findGlossaryEntry(key);
+  if (!entry) return;
+  const cat = GLOSSARY_CATEGORIES.find((c) => c.id === entry.category);
+  els.glossaryModalCat.textContent = cat ? cat.label : '용어사전';
+  els.glossaryModalTitle.textContent = entry.hanja ? `${entry.term} (${entry.hanja})` : entry.term;
+  els.glossaryModalSummary.textContent = entry.summary;
+  els.glossaryModalDetail.textContent = entry.detail;
+  els.glossaryModal.classList.add('open');
+}
 
 function populateSelects() {
   els.yearSelect.innerHTML = JIJI.map(
@@ -223,12 +257,12 @@ function renderJointInspector(chart) {
   const unseong = UNSEONG[offset];
 
   els.jointInspector.innerHTML = `
-    <div class="joint-inspector-title">${z.ko}(${z.hanja} · ${z.animal}) — ${star.name}성(${star.hanja} · ${star.keyword})</div>
+    <div class="joint-inspector-title">${z.ko}(${z.hanja} · ${z.animal}) — ${termBtn(star.name, `${star.name}성`)}(${star.hanja} · ${star.keyword})</div>
     <div>
-      <strong>육도:</strong> ${yukdo.name}(${yukdo.hanja}) · <strong>주관 관음:</strong> ${yukdo.gwanseum} (${yukdo.samhak})
+      <strong>${termBtn('yukdo', '육도')}:</strong> ${yukdo.name}(${yukdo.hanja}) · <strong>주관 관음:</strong> ${termBtn('관음기도', yukdo.gwanseum)} (${termBtn('samhak', yukdo.samhak)})
     </div>
     <div>
-      <strong>도설 병기:</strong> ${star.outerRight} · ${star.outerLeft} &nbsp;|&nbsp; <strong>현재 명조 기준:</strong> ${sinsal.name}(${unseong.name})
+      <strong>도설 병기:</strong> ${star.outerRight} · ${star.outerLeft} &nbsp;|&nbsp; <strong>현재 명조 기준:</strong> ${termBtn(sinsal.name, sinsal.name)}(${termBtn('12운성', unseong.name)})
     </div>
   `;
 }
@@ -250,11 +284,11 @@ function renderChartSummary(chart) {
             <span>${p.role}</span>
           </div>
           <div class="pillar-jiji">${p.jiji.hanja} <small style="font-size:0.9rem;font-weight:500;">${p.jiji.ko}(${p.jiji.animal})</small></div>
-          <div class="pillar-star">${p.cheonseong.name}성 <small style="font-weight:400;color:#57534E;">(${p.cheonseong.keyword})</small></div>
+          <div class="pillar-star">${termBtn(p.cheonseong.name, `${p.cheonseong.name}성`)} <small style="font-weight:400;color:#57534E;">(${p.cheonseong.keyword})</small></div>
           <div class="badge-row">
-            <span class="badge badge-yukdo">${p.yukdo.name}</span>
-            <span class="badge ${sinsalToneClass}">${p.sinsal.name}</span>
-            <span class="badge badge-neutral">${p.unseong.full}</span>
+            <span class="badge badge-yukdo">${termBtn('yukdo', p.yukdo.name)}</span>
+            <span class="badge ${sinsalToneClass}">${termBtn(p.sinsal.name, p.sinsal.name)}</span>
+            <span class="badge badge-neutral">${termBtn('12운성', p.unseong.full)}</span>
           </div>
           <div class="pillar-meta">
             <div>시기: ${p.period}</div>
@@ -266,7 +300,8 @@ function renderChartSummary(chart) {
     .join('');
 
   els.pillarsGrid.querySelectorAll('.pillar-card').forEach((card) => {
-    const selectPillar = () => {
+    const selectPillar = (e) => {
+      if (e.target && e.target.closest('.term-link')) return;
       state.inspectedJijiIdx = Number(card.dataset.jiji);
       renderPalmSVG(chart);
       renderJointInspector(chart);
@@ -276,7 +311,7 @@ function renderChartSummary(chart) {
     card.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        selectPillar();
+        selectPillar(e);
       }
     });
   });
@@ -290,31 +325,31 @@ function renderChartSummary(chart) {
 
   els.summaryStrip.innerHTML = `
     <div class="summary-box">
-      <div class="summary-box-label">전생록 (십이금수)</div>
+      <div class="summary-box-label">${termBtn('전생록', '전생록 (십이금수)')}</div>
       <div class="summary-box-val">${animal.name} (${animal.hanja})</div>
     </div>
     <div class="summary-box">
-      <div class="summary-box-label">인명골격논</div>
+      <div class="summary-box-label">${termBtn('인명골격논', '인명골격논')}</div>
       <div class="summary-box-val">${bone.name} (${bone.hanja})</div>
     </div>
     <div class="summary-box">
       <div class="summary-box-label">${yf.year}년(${yf.jiji.ko}년) 세운</div>
-      <div class="summary-box-val">${yf.sinsal.name} · ${yf.unseong.full}</div>
+      <div class="summary-box-val">${termBtn(yf.sinsal.name, yf.sinsal.name)} · ${termBtn('12운성', yf.unseong.full)}</div>
     </div>
     <div class="summary-box">
-      <div class="summary-box-label">${yf.year}년 삼재 여부</div>
+      <div class="summary-box-label">${yf.year}년 ${termBtn('삼재', '삼재 여부')}</div>
       <div class="summary-box-val" style="color:${yf.samjaeLabel ? 'var(--vermilion)' : 'var(--pine)'}">${samjaeText}</div>
     </div>
   `;
 
   if (chart.pillarRelations.length === 0) {
-    els.relationsList.innerHTML = `<div class="relation-item good">사주 내 지지끼리 두드러진 형·충·파·해·동착살이 보이지 않습니다.</div>`;
+    els.relationsList.innerHTML = `<div class="relation-item good">사주 내 지지끼리 두드러진 형·충·파·해·${termBtn('동착살', '동착살')}이 보이지 않습니다.</div>`;
   } else {
     els.relationsList.innerHTML = chart.pillarRelations
-      .map(
-        (r) =>
-          `<div class="relation-item ${r.tone}"><strong>${r.type}</strong> · ${r.title} — ${r.desc}</div>`
-      )
+      .map((r) => {
+        const termKey = r.type.includes('형살') ? '형살' : r.type.split('(')[0];
+        return `<div class="relation-item ${r.tone}"><strong>${termBtn(termKey, r.type)}</strong> · ${r.title} — ${r.desc}</div>`;
+      })
       .join('');
   }
 }
@@ -522,6 +557,83 @@ function renderTabContent(chart) {
         </div>
       </div>
     `;
+  } else if (tab === 'glossary') {
+    const q = state.glossaryQuery.trim().toLowerCase();
+    const filtered = GLOSSARY_TERMS.filter((item) => {
+      const catMatch = state.glossaryCategory === 'all' || item.category === state.glossaryCategory;
+      const textMatch =
+        !q ||
+        item.term.toLowerCase().includes(q) ||
+        item.hanja.toLowerCase().includes(q) ||
+        item.summary.toLowerCase().includes(q) ||
+        item.detail.toLowerCase().includes(q);
+      return catMatch && textMatch;
+    });
+
+    els.tabContent.innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <h2>달마일장금 · 당사주 용어사전</h2>
+          <span class="panel-note">본문 속 밑줄 친 용어를 누르면 바로 풀이를 볼 수 있습니다. (${filtered.length}개)</span>
+        </div>
+        <div class="glossary-toolbar">
+          <input
+            type="search"
+            id="glossarySearchInput"
+            class="glossary-search"
+            placeholder="용어, 한자, 설명으로 검색 (예: 천귀, 삼재, 육도, 역마살)"
+            value="${state.glossaryQuery.replace(/"/g, '&quot;')}"
+          />
+          <div class="glossary-cats" role="group" aria-label="용어 카테고리">
+            ${GLOSSARY_CATEGORIES.map(
+              (c) =>
+                `<button type="button" class="glossary-cat-btn" data-cat="${c.id}" aria-pressed="${state.glossaryCategory === c.id}">${c.label}</button>`
+            ).join('')}
+          </div>
+        </div>
+        <div class="glossary-grid">
+          ${
+            filtered.length === 0
+              ? `<p class="panel-note">검색 조건에 맞는 용어가 없습니다.</p>`
+              : filtered
+                  .map(
+                    (item) => `
+                  <article class="glossary-card">
+                    <div class="glossary-card-head">
+                      <h3 class="glossary-card-title">${item.term}</h3>
+                      <span class="glossary-card-hanja">${item.hanja}</span>
+                    </div>
+                    <p class="glossary-card-summary">${item.summary}</p>
+                    <p class="glossary-card-detail">${item.detail}</p>
+                  </article>
+                `
+                  )
+                  .join('')
+          }
+        </div>
+      </div>
+    `;
+
+    const searchInput = document.getElementById('glossarySearchInput');
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => {
+        state.glossaryQuery = e.target.value;
+        const pos = e.target.selectionStart;
+        renderTabContent(chart);
+        const nextInput = document.getElementById('glossarySearchInput');
+        if (nextInput) {
+          nextInput.focus();
+          nextInput.setSelectionRange(pos, pos);
+        }
+      });
+    }
+
+    els.tabContent.querySelectorAll('.glossary-cat-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.glossaryCategory = btn.dataset.cat;
+        renderTabContent(chart);
+      });
+    });
   }
 
   // Bind zoomable images
@@ -633,12 +745,50 @@ function attachEvents() {
   }
 
   const closeLightbox = () => els.lightbox.classList.remove('open');
+  const closeGlossary = () => els.glossaryModal.classList.remove('open');
+
   els.lightboxClose.addEventListener('click', closeLightbox);
   els.lightbox.addEventListener('click', (e) => {
     if (e.target === els.lightbox) closeLightbox();
   });
+
+  if (els.glossaryModalClose) {
+    els.glossaryModalClose.addEventListener('click', closeGlossary);
+  }
+  if (els.glossaryModal) {
+    els.glossaryModal.addEventListener('click', (e) => {
+      if (e.target === els.glossaryModal) closeGlossary();
+    });
+  }
+  if (els.glossaryModalGoTab) {
+    els.glossaryModalGoTab.addEventListener('click', () => {
+      closeGlossary();
+      state.activeTab = 'glossary';
+      renderTabContent(calculateChart(state));
+      document.querySelector('.tabs-nav')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+  if (els.footerGlossaryBtn) {
+    els.footerGlossaryBtn.addEventListener('click', () => {
+      state.activeTab = 'glossary';
+      renderTabContent(calculateChart(state));
+      document.querySelector('.tabs-nav')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    const termTrigger = e.target.closest('[data-term]');
+    if (termTrigger) {
+      e.stopPropagation();
+      openGlossaryModal(termTrigger.dataset.term);
+    }
+  });
+
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeLightbox();
+    if (e.key === 'Escape') {
+      closeLightbox();
+      closeGlossary();
+    }
   });
 }
 
