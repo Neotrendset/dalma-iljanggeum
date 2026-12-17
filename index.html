@@ -79,9 +79,10 @@
 
         <div class="input-helpers">
           <div class="solar-box">
-            <label for="solarDateInput">양력으로 음력 찾기</label>
+            <label for="solarDateInput">만세력 양력→음력</label>
             <input id="solarDateInput" type="date" />
-            <button type="button" id="solarConvertBtn" class="btn-secondary">음력 변환 적용</button>
+            <input id="solarTimeInput" type="time" aria-label="출생 시각 (선택)" />
+            <button type="button" id="solarConvertBtn" class="btn-secondary">만세력 적용</button>
             <span id="solarFeedback" class="solar-feedback" aria-live="polite"></span>
           </div>
           <div class="presets">
@@ -110,7 +111,7 @@
           <div class="panel">
             <div class="panel-head">
               <h2>사주 명식 (四柱命式)</h2>
-              <span class="panel-note">년주 조상덕 · 월주 부모덕 · 일주 부부연 · 시주 자손연</span>
+              <span class="panel-note">시주(말년·자손) · 일주(장년·부부) · 월주(중년·부모) · 년주(초년·조상)</span>
             </div>
             <div id="pillarsGrid" class="pillars-grid"></div>
             <div id="summaryStrip" class="summary-strip"></div>

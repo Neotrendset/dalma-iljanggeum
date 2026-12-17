@@ -7,6 +7,7 @@ import {
   PALM_POSITIONS,
   calculateChart,
   solarToLunar,
+  timeToHourIdx,
 } from './dangsaju-engine.js';
 import { CLASSIC_DATA } from './dangsaju-data.js';
 import { GLOSSARY_CATEGORIES, GLOSSARY_TERMS } from './glossary-data.js';
@@ -50,6 +51,7 @@ const els = {
   genderSelect: document.getElementById('genderSelect'),
   targetYearInput: document.getElementById('targetYearInput'),
   solarDateInput: document.getElementById('solarDateInput'),
+  solarTimeInput: document.getElementById('solarTimeInput'),
   solarConvertBtn: document.getElementById('solarConvertBtn'),
   solarFeedback: document.getElementById('solarFeedback'),
   inputSummaryText: document.getElementById('inputSummaryText'),
@@ -361,17 +363,17 @@ function renderTabContent(chart) {
   );
 
   if (tab === 'stars') {
-    const datasets = [
-      CLASSIC_DATA.yearStars,
-      CLASSIC_DATA.monthStars,
-      CLASSIC_DATA.dayStars,
-      CLASSIC_DATA.hourStars,
-    ];
+    const datasetMap = {
+      year: CLASSIC_DATA.yearStars,
+      month: CLASSIC_DATA.monthStars,
+      day: CLASSIC_DATA.dayStars,
+      hour: CLASSIC_DATA.hourStars,
+    };
     els.tabContent.innerHTML = `
       <div class="reading-grid">
         ${chart.pillars
-          .map((p, i) => {
-            const entry = datasets[i][p.cheonseong.name];
+          .map((p) => {
+            const entry = datasetMap[p.key][p.cheonseong.name];
             return `
               <article class="reading-card">
                 <div class="reading-head">
@@ -701,7 +703,7 @@ function attachEvents() {
     });
   });
 
-  els.solarConvertBtn.addEventListener('click', () => {
+  const applySolarConversion = () => {
     const val = els.solarDateInput.value;
     if (!val) {
       els.solarFeedback.textContent = '양력 생년월일을 먼저 선택해 주세요.';
@@ -709,16 +711,33 @@ function attachEvents() {
     }
     const res = solarToLunar(val);
     if (!res) {
-      els.solarFeedback.textContent = '날짜 변환에 실패했습니다. 음력을 직접 선택해 주세요.';
+      els.solarFeedback.textContent = '만세력 변환에 실패했습니다. 음력을 직접 선택해 주세요.';
       return;
     }
     state.yearIdx = res.yearIdx;
     state.month = res.lunarMonth;
     state.day = res.lunarDay;
     state.inspectedJijiIdx = res.yearIdx;
-    els.solarFeedback.textContent = `변환됨: 음력 ${res.lunarYear}년(${JIJI[res.yearIdx].animal}띠) ${res.lunarMonth}월 ${res.lunarDay}일`;
+
+    const timeVal = els.solarTimeInput?.value;
+    const hIdx = timeToHourIdx(timeVal);
+    if (hIdx !== null) {
+      state.hourIdx = hIdx;
+    }
+
+    const leapTag = res.isLeapMonth ? ' (윤달)' : '';
+    const hourTag = hIdx !== null ? ` · ${JIJI[hIdx].ko}시` : '';
+    els.solarFeedback.textContent = `만세력: 음력 ${res.lunarYear}년 ${res.ganjiYear} · ${JIJI[res.yearIdx].animal}띠 ${res.lunarMonth}월${leapTag} ${res.lunarDay}일${hourTag}`;
     renderAll();
-  });
+  };
+
+  els.solarConvertBtn.addEventListener('click', applySolarConversion);
+  els.solarDateInput.addEventListener('change', applySolarConversion);
+  if (els.solarTimeInput) {
+    els.solarTimeInput.addEventListener('change', () => {
+      if (els.solarDateInput.value) applySolarConversion();
+    });
+  }
 
   els.presetButtons.forEach((btn) => {
     btn.addEventListener('click', () => {

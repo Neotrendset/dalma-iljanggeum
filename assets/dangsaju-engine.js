@@ -243,10 +243,10 @@ export function calculateChart({ yearIdx, month, day, hourIdx, gender, mode, tar
   };
 
   const pillars = [
-    makePillar('year', '년주(年柱)', '초년운', '조상덕', yearPillarIdx),
-    makePillar('month', '월주(月柱)', '중년운', '부모덕', monthPillarIdx),
-    makePillar('day', '일주(日柱)', '장년·말년운', '부부연', dayPillarIdx),
     makePillar('hour', '시주(時柱)', '말년·총운', '자손연', hourPillarIdx),
+    makePillar('day', '일주(日柱)', '장년·말년운', '부부연', dayPillarIdx),
+    makePillar('month', '월주(月柱)', '중년운', '부모덕', monthPillarIdx),
+    makePillar('year', '년주(年柱)', '초년운', '조상덕', yearPillarIdx),
   ];
 
   // 전생록 (십이금수) & 인명골격논 공식
@@ -308,12 +308,32 @@ export function calculateChart({ yearIdx, month, day, hourIdx, gender, mode, tar
   };
 }
 
-// 양력 -> 음력 변환 (브라우저 내장 Intl 중국 음력 캘린더 활용)
+const CHEONGAN = ['갑(甲)', '을(乙)', '병(丙)', '정(丁)', '무(戊)', '기(己)', '경(庚)', '신(辛)', '임(壬)', '계(癸)'];
+const JIJI_HANJA = ['자(子)', '축(丑)', '인(寅)', '묘(卯)', '진(辰)', '사(巳)', '오(午)', '미(未)', '신(申)', '유(酉)', '술(戌)', '해(亥)'];
+
+export function getGanjiYear(year) {
+  const gan = CHEONGAN[(((year - 4) % 10) + 10) % 10];
+  const ji = JIJI_HANJA[(((year - 4) % 12) + 12) % 12];
+  return `${gan[0]}${ji[0]}년(${gan.slice(2, 3)}${ji.slice(2, 3)})`;
+}
+
+export function timeToHourIdx(timeStr) {
+  if (!timeStr || !timeStr.includes(':')) return null;
+  const [hh, mm] = timeStr.split(':').map(Number);
+  if (Number.isNaN(hh) || Number.isNaN(mm)) return null;
+  const mins = hh * 60 + mm;
+  // 한국 표준시(동경 135도) 30분 보정: 23:30~01:30 자시(0), 01:30~03:30 축시(1), ...
+  const shifted = (mins + 30) % (24 * 60);
+  return Math.floor(shifted / 120);
+}
+
+// 양력 -> 음력(만세력) 변환 (KST 기준 브라우저 내장 Intl 중국 음력 캘린더 활용)
 export function solarToLunar(dateStr) {
   const [y, m, d] = dateStr.split('-').map(Number);
   if (!y || !m || !d) return null;
   const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
   const fmt = new Intl.DateTimeFormat('en-US-u-ca-chinese', {
+    timeZone: 'Asia/Seoul',
     year: 'numeric',
     month: 'numeric',
     day: 'numeric',
@@ -321,7 +341,9 @@ export function solarToLunar(dateStr) {
   const parts = fmt.formatToParts(dt);
   const getPart = (type) => parts.find((p) => p.type === type)?.value || '';
   const rawYear = getPart('relatedYear') || getPart('year');
-  const rawMonth = getPart('month').replace(/\D/g, '');
+  const rawMonthStr = getPart('month');
+  const isLeapMonth = /bis/i.test(rawMonthStr);
+  const rawMonth = rawMonthStr.replace(/\D/g, '');
   const rawDay = getPart('day').replace(/\D/g, '');
   const lunarYear = parseInt(rawYear, 10);
   const lunarMonth = parseInt(rawMonth, 10);
@@ -331,6 +353,8 @@ export function solarToLunar(dateStr) {
     lunarYear,
     lunarMonth: Math.min(12, Math.max(1, lunarMonth)),
     lunarDay: Math.min(30, Math.max(1, lunarDay)),
+    isLeapMonth,
     yearIdx: getYearJijiIdx(lunarYear),
+    ganjiYear: getGanjiYear(lunarYear),
   };
 }
