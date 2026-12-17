@@ -181,6 +181,7 @@ button:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
+  min-width: 0;
 }
 
 .field label {
@@ -191,6 +192,8 @@ button:focus-visible {
 
 .field select,
 .field input {
+  width: 100%;
+  min-width: 0;
   height: 38px;
   padding: 0 0.65rem;
   border: 1px solid var(--rule);

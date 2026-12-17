@@ -108,6 +108,7 @@ function loadStateFromURL() {
   const mode = params.get('mode');
   const leap = params.get('leap');
   const jasi = params.get('jasi');
+  const tab = params.get('tab');
 
   if (y >= 1930 && y <= 2030) {
     state.birthYear = y;
@@ -122,6 +123,9 @@ function loadStateFromURL() {
   if (mode === 'manseryeok' || mode === 'iljanggeum' || mode === 'dangsaju') state.mode = mode;
   if (leap === '1') state.isLeapMonth = true;
   if (jasi === 'yajasi' || jasi === 'jojasi') state.jasiMode = jasi;
+  if (['stars', 'pastlife', 'fortune', 'practice', 'archive', 'glossary'].includes(tab)) {
+    state.activeTab = tab;
+  }
 }
 
 function syncURLFromState() {
