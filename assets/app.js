@@ -36,6 +36,7 @@ const state = {
   hourIdx: 2, // 인시
   gender: 'male',
   mode: 'iljanggeum', // 'iljanggeum' | 'dangsaju'
+  monthMode: 'wolgeon', // 'wolgeon' (1월=寅, 2월=卯) | 'fromYear' (띠 기산)
   targetYear: 2026,
   activeTab: 'stars',
   inspectedJijiIdx: 9,
@@ -49,6 +50,7 @@ const els = {
   daySelect: document.getElementById('daySelect'),
   hourSelect: document.getElementById('hourSelect'),
   genderSelect: document.getElementById('genderSelect'),
+  monthModeSelect: document.getElementById('monthModeSelect'),
   targetYearInput: document.getElementById('targetYearInput'),
   solarDateInput: document.getElementById('solarDateInput'),
   solarTimeInput: document.getElementById('solarTimeInput'),
@@ -125,6 +127,7 @@ function syncControls() {
   els.daySelect.value = String(state.day);
   els.hourSelect.value = String(state.hourIdx);
   els.genderSelect.value = state.gender;
+  if (els.monthModeSelect) els.monthModeSelect.value = state.monthMode;
   els.targetYearInput.value = String(state.targetYear);
 
   els.modeButtons.forEach((btn) => {
@@ -680,6 +683,12 @@ function attachEvents() {
     state.gender = e.target.value;
     renderAll();
   });
+  if (els.monthModeSelect) {
+    els.monthModeSelect.addEventListener('change', (e) => {
+      state.monthMode = e.target.value;
+      renderAll();
+    });
+  }
   els.targetYearInput.addEventListener('change', (e) => {
     const val = Number(e.target.value);
     if (val >= 1900 && val <= 2100) {
@@ -743,11 +752,11 @@ function attachEvents() {
     btn.addEventListener('click', () => {
       const p = btn.dataset.preset;
       if (p === 'rooster') {
-        Object.assign(state, { yearIdx: 9, month: 3, day: 4, hourIdx: 2, gender: 'male', mode: 'dangsaju', targetYear: 2020 });
+        Object.assign(state, { yearIdx: 9, month: 3, day: 4, hourIdx: 2, gender: 'male', mode: 'dangsaju', monthMode: 'fromYear', targetYear: 2020 });
       } else if (p === 'tiger') {
-        Object.assign(state, { yearIdx: 2, month: 6, day: 4, hourIdx: 6, gender: 'male', mode: 'dangsaju', targetYear: 2026 });
+        Object.assign(state, { yearIdx: 2, month: 6, day: 4, hourIdx: 6, gender: 'male', mode: 'dangsaju', monthMode: 'fromYear', targetYear: 2026 });
       } else if (p === 'female') {
-        Object.assign(state, { yearIdx: 6, month: 8, day: 15, hourIdx: 4, gender: 'female', mode: 'iljanggeum', targetYear: 2026 });
+        Object.assign(state, { yearIdx: 6, month: 8, day: 15, hourIdx: 4, gender: 'female', mode: 'iljanggeum', monthMode: 'wolgeon', targetYear: 2026 });
       }
       state.inspectedJijiIdx = state.yearIdx;
       els.solarFeedback.textContent = '';

@@ -213,11 +213,13 @@ export function findPairRelations(indicesWithLabels) {
   return findings;
 }
 
-export function calculateChart({ yearIdx, month, day, hourIdx, gender, mode, targetYear }) {
+export function calculateChart({ yearIdx, month, day, hourIdx, gender, mode, monthMode = 'wolgeon', targetYear }) {
   const reverse = mode === 'iljanggeum' && gender === 'female';
 
   const yearPillarIdx = yearIdx;
-  const monthPillarIdx = stepBranch(yearPillarIdx, month, reverse);
+  // 만세력 월건(1월=寅, 2월=卯, ... 12월=丑) vs 고전 띠 기산(띠 위치에서 1월 시작)
+  const monthPillarIdx =
+    monthMode === 'wolgeon' ? (month + 1) % 12 : stepBranch(yearPillarIdx, month, reverse);
   const dayPillarIdx = stepBranch(monthPillarIdx, day, reverse);
   const hourPillarIdx = stepBranch(dayPillarIdx, hourIdx + 1, reverse); // 자시=1 .. 해시=12
 
