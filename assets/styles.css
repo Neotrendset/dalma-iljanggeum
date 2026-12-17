@@ -27,6 +27,7 @@
 html {
   font-size: 16px;
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
@@ -36,6 +37,7 @@ body {
   font-family: var(--font-sans);
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
 }
 
 img {
@@ -60,6 +62,7 @@ button,
 }
 
 .app-shell {
+  width: 100%;
   max-width: 1180px;
   margin: 0 auto;
   padding: 1.5rem 1.25rem calc(4rem + env(safe-area-inset-bottom));
@@ -81,6 +84,13 @@ button,
   flex-wrap: wrap;
   align-items: center;
   gap: 0.9rem 1.15rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.brand-text {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .brand-logo {
@@ -316,7 +326,7 @@ button:focus-visible {
 
 @media (max-width: 900px) {
   .hero-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -325,6 +335,7 @@ button:focus-visible {
   border: 1px solid var(--rule);
   border-radius: 8px;
   padding: 1.15rem 1.25rem;
+  min-width: 0;
 }
 
 .panel-head {
@@ -355,6 +366,14 @@ button:focus-visible {
   flex-direction: column;
   align-items: center;
   gap: 0.75rem;
+  width: 100%;
+  min-width: 0;
+}
+
+#palmContainer {
+  width: 100%;
+  display: flex;
+  justify-content: center;
 }
 
 .palm-svg {
@@ -402,7 +421,7 @@ button:focus-visible {
 
 @media (max-width: 640px) {
   .pillars-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1057,15 +1076,18 @@ button:focus-visible {
   }
 
   .input-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.65rem;
   }
 
   .field select,
   .field input,
-  .solar-box input[type='date'] {
+  .solar-box input[type='date'],
+  .solar-box input[type='time'] {
     min-height: 44px;
     font-size: 16px; /* iOS Safari 자동 줌 방지 */
+    max-width: 100%;
+    min-width: 0;
   }
 
   .btn-secondary {
@@ -1076,10 +1098,18 @@ button:focus-visible {
 
   .solar-box {
     width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 0.5rem;
   }
 
-  .solar-box input[type='date'] {
-    flex: 1 1 150px;
+  .solar-box label {
+    grid-column: 1 / -1;
+  }
+
+  .solar-box #solarConvertBtn,
+  .solar-box .solar-feedback {
+    grid-column: 1 / -1;
   }
 
   .preset-btn {
@@ -1104,7 +1134,7 @@ button:focus-visible {
   }
 
   .summary-strip {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.55rem;
   }
 
@@ -1113,8 +1143,8 @@ button:focus-visible {
     top: 0;
     z-index: 30;
     background: var(--paper);
-    margin: 1.1rem -0.85rem 0;
-    padding: 0.5rem 0.85rem 0;
+    margin: 1.1rem 0 0;
+    padding: 0.5rem 0 0;
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -1134,9 +1164,20 @@ button:focus-visible {
     font-size: 0.88rem;
   }
 
-  .reading-grid {
-    grid-template-columns: 1fr;
+  .reading-grid,
+  .practice-grid,
+  .glossary-grid {
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.85rem;
+  }
+
+  main,
+  .tab-panel,
+  .reading-card,
+  .practice-card,
+  .glossary-card {
+    min-width: 0;
+    max-width: 100%;
   }
 
   .reading-card {

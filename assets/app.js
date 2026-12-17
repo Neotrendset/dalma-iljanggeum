@@ -901,6 +901,11 @@ function attachEvents() {
   });
 
   if (els.toggleInputBtn && els.inputBody) {
+    if (window.innerWidth <= 720) {
+      els.inputBody.classList.add('is-collapsed');
+      els.toggleInputBtn.setAttribute('aria-expanded', 'false');
+      els.toggleInputBtn.textContent = '입력 펼치기';
+    }
     els.toggleInputBtn.addEventListener('click', () => {
       const collapsed = els.inputBody.classList.toggle('is-collapsed');
       els.toggleInputBtn.setAttribute('aria-expanded', String(!collapsed));
