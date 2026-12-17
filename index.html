@@ -24,11 +24,14 @@
           </div>
         </div>
         <div class="mode-switch" role="group" aria-label="포국 계산 방식">
-          <button type="button" class="mode-btn" data-mode="iljanggeum" aria-pressed="true">
-            달마일장금 (남순여역)
+          <button type="button" class="mode-btn" data-mode="manseryeok" aria-pressed="true">
+            만세력 명식
+          </button>
+          <button type="button" class="mode-btn" data-mode="iljanggeum" aria-pressed="false">
+            일장금 (남순여역)
           </button>
           <button type="button" class="mode-btn" data-mode="dangsaju" aria-pressed="false">
-            당사주 (남녀순행)
+            당사주 (순행)
           </button>
         </div>
       </header>
@@ -49,7 +52,7 @@
         <div id="inputBody" class="input-body">
           <div class="input-grid">
           <div class="field">
-            <label for="yearSelect">띠 (음력 생년)</label>
+            <label for="yearSelect">생년 (음력 연도·띠)</label>
             <select id="yearSelect"></select>
           </div>
           <div class="field">
@@ -72,13 +75,6 @@
             </select>
           </div>
           <div class="field">
-            <label for="monthModeSelect">월주 기준</label>
-            <select id="monthModeSelect">
-              <option value="wolgeon">만세력 월건 (2월=묘)</option>
-              <option value="fromYear">띠 기산 (고전 포국)</option>
-            </select>
-          </div>
-          <div class="field">
             <label for="targetYearInput">세운 기준연도</label>
             <input id="targetYearInput" type="number" min="1900" max="2100" value="2026" />
           </div>
@@ -96,7 +92,7 @@
             <span>문헌 예시:</span>
             <button type="button" class="preset-btn" data-preset="rooster">닭띠 3월 4일 인시</button>
             <button type="button" class="preset-btn" data-preset="tiger">범띠 6월 4일 오시</button>
-            <button type="button" class="preset-btn" data-preset="female">말띠 여명 8월 15일 진시</button>
+            <button type="button" class="preset-btn" data-preset="female">1972년 음 2/21 유시</button>
           </div>
         </div>
         </div>

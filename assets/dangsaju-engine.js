@@ -213,20 +213,58 @@ export function findPairRelations(indicesWithLabels) {
   return findings;
 }
 
-export function calculateChart({ yearIdx, month, day, hourIdx, gender, mode, monthMode = 'wolgeon', targetYear }) {
+export function calculateChart({
+  birthYear = 1972,
+  yearIdx,
+  month,
+  day,
+  hourIdx,
+  gender,
+  mode = 'manseryeok',
+  isLeapMonth = false,
+  targetYear = 2026,
+}) {
+  const effectiveYearIdx = birthYear ? getYearJijiIdx(birthYear) : yearIdx;
   const reverse = mode === 'iljanggeum' && gender === 'female';
 
-  const yearPillarIdx = yearIdx;
-  // 만세력 월건(1월=寅, 2월=卯, ... 12월=丑) vs 고전 띠 기산(띠 위치에서 1월 시작)
-  const monthPillarIdx =
-    monthMode === 'wolgeon' ? (month + 1) % 12 : stepBranch(yearPillarIdx, month, reverse);
-  const dayPillarIdx = stepBranch(monthPillarIdx, day, reverse);
-  const hourPillarIdx = stepBranch(dayPillarIdx, hourIdx + 1, reverse); // 자시=1 .. 해시=12
+  let yearPillarIdx = effectiveYearIdx;
+  let monthPillarIdx;
+  let dayPillarIdx;
+  let hourPillarIdx;
+  let ganjis = { year: '', month: '', day: '', hour: '' };
+
+  if (mode === 'manseryeok') {
+    const sol = lunarToSolar(birthYear, month, day, isLeapMonth);
+    const yearGanIdx = (((birthYear - 4) % 10) + 10) % 10;
+    yearPillarIdx = effectiveYearIdx;
+    monthPillarIdx = (month + 1) % 12; // 1월=인(2), 2월=묘(3), ...
+    const monthGanIdx = (((yearGanIdx % 5) * 2 + 2 + (month - 1)) % 10 + 10) % 10;
+
+    if (sol) {
+      const dg = getDayGanji(sol.y, sol.m, sol.d);
+      dayPillarIdx = dg.jiIdx;
+      const hourGanIdx = (((dg.ganIdx % 5) * 2 + hourIdx) % 10 + 10) % 10;
+      hourPillarIdx = hourIdx;
+      ganjis = {
+        year: `${CHEONGAN_KO[yearGanIdx]}${JIJI[yearPillarIdx].ko}`,
+        month: `${CHEONGAN_KO[monthGanIdx]}${JIJI[monthPillarIdx].ko}`,
+        day: `${CHEONGAN_KO[dg.ganIdx]}${JIJI[dayPillarIdx].ko}`,
+        hour: `${CHEONGAN_KO[hourGanIdx]}${JIJI[hourPillarIdx].ko}`,
+      };
+    } else {
+      dayPillarIdx = stepBranch(monthPillarIdx, day, false);
+      hourPillarIdx = hourIdx;
+    }
+  } else {
+    monthPillarIdx = stepBranch(yearPillarIdx, month, reverse);
+    dayPillarIdx = stepBranch(monthPillarIdx, day, reverse);
+    hourPillarIdx = stepBranch(dayPillarIdx, hourIdx + 1, reverse); // 자시=1 .. 해시=12
+  }
 
   const samhap = getSamhapGroup(yearPillarIdx);
   const sinsalStart = samhap.startIdx;
 
-  const makePillar = (key, title, period, role, jijiIdx) => {
+  const makePillar = (key, title, period, role, jijiIdx, ganji) => {
     const cheonseong = CHEONSEONG[jijiIdx];
     const yukdo = YUKDO_INFO[cheonseong.yukdo];
     const sinsalIdx = (((jijiIdx - sinsalStart) % 12) + 12) % 12;
@@ -236,6 +274,7 @@ export function calculateChart({ yearIdx, month, day, hourIdx, gender, mode, mon
       title,
       period,
       role,
+      ganji,
       jiji: JIJI[jijiIdx],
       cheonseong,
       yukdo,
@@ -245,10 +284,10 @@ export function calculateChart({ yearIdx, month, day, hourIdx, gender, mode, mon
   };
 
   const pillars = [
-    makePillar('hour', '시주(時柱)', '말년·총운', '자손연', hourPillarIdx),
-    makePillar('day', '일주(日柱)', '장년·말년운', '부부연', dayPillarIdx),
-    makePillar('month', '월주(月柱)', '중년운', '부모덕', monthPillarIdx),
-    makePillar('year', '년주(年柱)', '초년운', '조상덕', yearPillarIdx),
+    makePillar('hour', '시주(時柱)', '말년·총운', '자손연', hourPillarIdx, ganjis.hour),
+    makePillar('day', '일주(日柱)', '장년·말년운', '부부연', dayPillarIdx, ganjis.day),
+    makePillar('month', '월주(月柱)', '중년운', '부모덕', monthPillarIdx, ganjis.month),
+    makePillar('year', '년주(年柱)', '초년운', '조상덕', yearPillarIdx, ganjis.year),
   ];
 
   // 전생록 (십이금수) & 인명골격논 공식
@@ -310,8 +349,34 @@ export function calculateChart({ yearIdx, month, day, hourIdx, gender, mode, mon
   };
 }
 
+const CHEONGAN_KO = ['갑', '을', '병', '정', '무', '기', '경', '신', '임', '계'];
 const CHEONGAN = ['갑(甲)', '을(乙)', '병(丙)', '정(丁)', '무(戊)', '기(己)', '경(庚)', '신(辛)', '임(壬)', '계(癸)'];
 const JIJI_HANJA = ['자(子)', '축(丑)', '인(寅)', '묘(卯)', '진(辰)', '사(巳)', '오(午)', '미(未)', '신(申)', '유(酉)', '술(戌)', '해(亥)'];
+
+export function getDayGanji(y, m, d) {
+  const anchor = Date.UTC(2000, 0, 1); // 2000-01-01 = 戊午 (gan=4, ji=6)
+  const target = Date.UTC(y, m - 1, d);
+  const diff = Math.round((target - anchor) / 86400000);
+  const ganIdx = (((4 + diff) % 10) + 10) % 10;
+  const jiIdx = (((6 + diff) % 12) + 12) % 12;
+  return { ganIdx, jiIdx };
+}
+
+export function lunarToSolar(ly, lm, ld, isLeap = false) {
+  const approx = new Date(Date.UTC(ly, 0, 20 + (lm - 1) * 29.5 + ld, 12, 0, 0));
+  for (let offset = -45; offset <= 45; offset++) {
+    const dt = new Date(approx.getTime() + offset * 86400000);
+    const y = dt.getUTCFullYear();
+    const m = dt.getUTCMonth() + 1;
+    const d = dt.getUTCDate();
+    const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const res = solarToLunar(dateStr);
+    if (res && res.lunarYear === ly && res.lunarMonth === lm && res.lunarDay === ld && res.isLeapMonth === isLeap) {
+      return { y, m, d };
+    }
+  }
+  return null;
+}
 
 export function getGanjiYear(year) {
   const gan = CHEONGAN[(((year - 4) % 10) + 10) % 10];

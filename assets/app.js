@@ -8,6 +8,8 @@ import {
   calculateChart,
   solarToLunar,
   timeToHourIdx,
+  getYearJijiIdx,
+  getGanjiYear,
 } from './dangsaju-engine.js';
 import { CLASSIC_DATA } from './dangsaju-data.js';
 import { GLOSSARY_CATEGORIES, GLOSSARY_TERMS } from './glossary-data.js';
@@ -30,16 +32,17 @@ const ARCHIVE_DIAGRAMS = [
 ];
 
 const state = {
-  yearIdx: 9, // 닭띠 (문헌 예시 기본값)
-  month: 3,
-  day: 4,
-  hourIdx: 2, // 인시
+  birthYear: 1972,
+  yearIdx: 0, // 자년
+  month: 2,
+  day: 21,
+  hourIdx: 9, // 유시 (17:30~19:30)
   gender: 'male',
-  mode: 'iljanggeum', // 'iljanggeum' | 'dangsaju'
-  monthMode: 'wolgeon', // 'wolgeon' (1월=寅, 2월=卯) | 'fromYear' (띠 기산)
+  mode: 'manseryeok', // 'manseryeok' | 'iljanggeum' | 'dangsaju'
+  isLeapMonth: false,
   targetYear: 2026,
   activeTab: 'stars',
-  inspectedJijiIdx: 9,
+  inspectedJijiIdx: 0,
   glossaryQuery: '',
   glossaryCategory: 'all',
 };
@@ -107,9 +110,12 @@ function openGlossaryModal(key) {
 }
 
 function populateSelects() {
-  els.yearSelect.innerHTML = JIJI.map(
-    (z) => `<option value="${z.idx}">${z.animal}띠 (${z.ko} · ${z.hanja})</option>`
-  ).join('');
+  const years = [];
+  for (let y = 2030; y >= 1930; y--) {
+    const z = JIJI[getYearJijiIdx(y)];
+    years.push(`<option value="${y}">${y}년 (${z.animal}띠 · ${getGanjiYear(y).slice(0, 2)})</option>`);
+  }
+  els.yearSelect.innerHTML = years.join('');
   els.monthSelect.innerHTML = Array.from({ length: 12 }, (_, i) => i + 1)
     .map((m) => `<option value="${m}">음력 ${m}월</option>`)
     .join('');
@@ -122,12 +128,11 @@ function populateSelects() {
 }
 
 function syncControls() {
-  els.yearSelect.value = String(state.yearIdx);
+  els.yearSelect.value = String(state.birthYear);
   els.monthSelect.value = String(state.month);
   els.daySelect.value = String(state.day);
   els.hourSelect.value = String(state.hourIdx);
   els.genderSelect.value = state.gender;
-  if (els.monthModeSelect) els.monthModeSelect.value = state.monthMode;
   els.targetYearInput.value = String(state.targetYear);
 
   els.modeButtons.forEach((btn) => {
@@ -138,7 +143,7 @@ function syncControls() {
     const z = JIJI[state.yearIdx];
     const h = JIJI[state.hourIdx];
     const gLabel = state.gender === 'male' ? '남명' : '여명';
-    els.inputSummaryText.textContent = `${z.animal}띠 · 음 ${state.month}/${state.day} · ${h.ko}시 · ${gLabel}`;
+    els.inputSummaryText.textContent = `${state.birthYear}년(${z.animal}) · 음 ${state.month}/${state.day} · ${h.ko}시 · ${gLabel}`;
   }
 }
 
@@ -204,11 +209,14 @@ function renderPalmSVG(chart) {
     `;
   }).join('');
 
-  const directionLabel = chart.reverse
-    ? '여명 역행 (女逆 · 반시계 방향)'
-    : state.mode === 'iljanggeum'
-      ? '남명 순행 (男順 · 시계 방향)'
-      : '당사주 순행 (시계 방향)';
+  const directionLabel =
+    state.mode === 'manseryeok'
+      ? '만세력 60갑자 명식 기준'
+      : chart.reverse
+        ? '여명 역행 (女逆 · 반시계 방향)'
+        : state.mode === 'iljanggeum'
+          ? '남명 순행 (男順 · 시계 방향)'
+          : '당사주 순행 (시계 방향)';
 
   els.palmNote.textContent = directionLabel;
 
@@ -288,7 +296,7 @@ function renderChartSummary(chart) {
             <strong>${p.title}</strong>
             <span>${p.role}</span>
           </div>
-          <div class="pillar-jiji">${p.jiji.hanja} <small style="font-size:0.9rem;font-weight:500;">${p.jiji.ko}(${p.jiji.animal})</small></div>
+          <div class="pillar-jiji">${p.jiji.hanja} <small style="font-size:0.9rem;font-weight:500;">${p.ganji ? `${p.ganji} · ` : ''}${p.jiji.ko}(${p.jiji.animal})</small></div>
           <div class="pillar-star">${termBtn(p.cheonseong.name, `${p.cheonseong.name}성`)} <small style="font-weight:400;color:#57534E;">(${p.cheonseong.keyword})</small></div>
           <div class="badge-row">
             <span class="badge badge-yukdo">${termBtn('yukdo', p.yukdo.name)}</span>
@@ -663,12 +671,15 @@ function renderAll() {
 
 function attachEvents() {
   els.yearSelect.addEventListener('change', (e) => {
-    state.yearIdx = Number(e.target.value);
+    state.birthYear = Number(e.target.value);
+    state.yearIdx = getYearJijiIdx(state.birthYear);
+    state.isLeapMonth = false;
     state.inspectedJijiIdx = state.yearIdx;
     renderAll();
   });
   els.monthSelect.addEventListener('change', (e) => {
     state.month = Number(e.target.value);
+    state.isLeapMonth = false;
     renderAll();
   });
   els.daySelect.addEventListener('change', (e) => {
@@ -683,12 +694,6 @@ function attachEvents() {
     state.gender = e.target.value;
     renderAll();
   });
-  if (els.monthModeSelect) {
-    els.monthModeSelect.addEventListener('change', (e) => {
-      state.monthMode = e.target.value;
-      renderAll();
-    });
-  }
   els.targetYearInput.addEventListener('change', (e) => {
     const val = Number(e.target.value);
     if (val >= 1900 && val <= 2100) {
@@ -723,9 +728,11 @@ function attachEvents() {
       els.solarFeedback.textContent = '만세력 변환에 실패했습니다. 음력을 직접 선택해 주세요.';
       return;
     }
+    state.birthYear = res.lunarYear;
     state.yearIdx = res.yearIdx;
     state.month = res.lunarMonth;
     state.day = res.lunarDay;
+    state.isLeapMonth = res.isLeapMonth;
     state.inspectedJijiIdx = res.yearIdx;
 
     const timeVal = els.solarTimeInput?.value;
@@ -752,11 +759,11 @@ function attachEvents() {
     btn.addEventListener('click', () => {
       const p = btn.dataset.preset;
       if (p === 'rooster') {
-        Object.assign(state, { yearIdx: 9, month: 3, day: 4, hourIdx: 2, gender: 'male', mode: 'dangsaju', monthMode: 'fromYear', targetYear: 2020 });
+        Object.assign(state, { birthYear: 1993, yearIdx: 9, month: 3, day: 4, hourIdx: 2, gender: 'male', mode: 'dangsaju', isLeapMonth: false, targetYear: 2020 });
       } else if (p === 'tiger') {
-        Object.assign(state, { yearIdx: 2, month: 6, day: 4, hourIdx: 6, gender: 'male', mode: 'dangsaju', monthMode: 'fromYear', targetYear: 2026 });
+        Object.assign(state, { birthYear: 1986, yearIdx: 2, month: 6, day: 4, hourIdx: 6, gender: 'male', mode: 'dangsaju', isLeapMonth: false, targetYear: 2026 });
       } else if (p === 'female') {
-        Object.assign(state, { yearIdx: 6, month: 8, day: 15, hourIdx: 4, gender: 'female', mode: 'iljanggeum', monthMode: 'wolgeon', targetYear: 2026 });
+        Object.assign(state, { birthYear: 1972, yearIdx: 0, month: 2, day: 21, hourIdx: 9, gender: 'male', mode: 'manseryeok', isLeapMonth: false, targetYear: 2026 });
       }
       state.inspectedJijiIdx = state.yearIdx;
       els.solarFeedback.textContent = '';

@@ -943,7 +943,7 @@ button:focus-visible {
   .mode-switch {
     width: 100%;
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
   }
 
   .mode-btn {
